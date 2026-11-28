@@ -147,3 +147,16 @@ test('broadcastEvent skips and removes destroyed and ended clients', () => {
   assert.equal(alive.writes.at(-1), 'event: decision\ndata: {"run":1,"seq":1}\n\n');
   assert.equal(stream.size(), 1);
 });
+
+test('logs each outgoing frame once per broadcast, not once per client', () => {
+  const lines = [];
+  const stream = createEventStream({ log: (line) => lines.push(line) });
+  stream.add(fakeResponse(), STATE, BEST_SCORE);
+  stream.add(fakeResponse(), STATE, BEST_SCORE);
+  lines.length = 0;
+
+  stream.broadcastEvent('agent', { run: 1 });
+
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0], `stream out: ${JSON.stringify('event: agent\ndata: {"run":1}\n\n')}`);
+});

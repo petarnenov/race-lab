@@ -28,9 +28,13 @@ function isUnwritable(response) {
   return response.destroyed || response.writableEnded;
 }
 
-export function createEventStream() {
+export function createEventStream({ log = () => {} } = {}) {
   const clients = new Set();
   let closed = false;
+
+  function logOutgoing(text) {
+    log(`stream out: ${JSON.stringify(text)}`);
+  }
 
   function remove(response) {
     clients.delete(response);
@@ -56,11 +60,14 @@ export function createEventStream() {
     }
     clients.add(response);
     response.on('close', () => remove(response));
-    send(response, formatState(state, bestScore));
+    const text = formatState(state, bestScore);
+    logOutgoing(text);
+    send(response, text);
   }
 
   function broadcast(state, bestScore) {
     const text = formatState(state, bestScore);
+    logOutgoing(text);
     for (const response of [...clients]) {
       send(response, text);
     }
@@ -68,6 +75,7 @@ export function createEventStream() {
 
   function broadcastEvent(name, data) {
     const text = formatFrame(name, data);
+    logOutgoing(text);
     for (const response of [...clients]) {
       send(response, text);
     }

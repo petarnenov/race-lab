@@ -38,10 +38,14 @@ export function createGameApp({ tickMs, random, poisonRandom, clock, log = () =>
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
   let bestScore = 0;
-  const stream = createEventStream();
+  const stream = createEventStream({ log });
   const runner =
     typeof agent === 'function'
-      ? agent({ gameUrl: () => `http://127.0.0.1:${server.address().port}`, broadcastEvent: stream.broadcastEvent })
+      ? agent({
+          gameUrl: () => `http://127.0.0.1:${server.address().port}`,
+          broadcastEvent: stream.broadcastEvent,
+          log,
+        })
       : agent;
 
   function handleAgentRequest(response) {

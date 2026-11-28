@@ -25,6 +25,7 @@ export function createAgentRunner({
   env,
   gameUrl,
   broadcastEvent,
+  log = () => {},
   playRun = playDefaultRun,
   createJevClient = createDefaultJevClient,
   readPlayerConfig = readDefaultPlayerConfig,
@@ -38,6 +39,7 @@ export function createAgentRunner({
       baseUrl: config.jevBaseUrl,
       model: config.jevModel,
       timeoutMs: config.jevTimeoutMs,
+      log,
     });
   }
 
