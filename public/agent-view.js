@@ -93,12 +93,16 @@ function valueOrDash(value, format = String) {
   return value === null ? NO_VALUE_TEXT : format(value);
 }
 
+// Fixed column widths keep every field of the monospace log at the same horizontal position.
+const COLUMN_WIDTH = Object.freeze({ tick: 6, life: 4, direction: 5, confidence: 4, latencyMs: 5 });
+
 export function formatDecision(decision) {
-  const confidence = valueOrDash(decision.confidence, (value) => value.toFixed(2));
-  return (
-    `tick ${decision.tick}  life ${decision.life}  ${valueOrDash(decision.direction)}` +
-    `  conf ${confidence}  ${valueOrDash(decision.latencyMs)} ms  ${decision.outcome}`
-  );
+  const tick = String(decision.tick).padStart(COLUMN_WIDTH.tick);
+  const life = String(decision.life).padStart(COLUMN_WIDTH.life);
+  const direction = valueOrDash(decision.direction).padEnd(COLUMN_WIDTH.direction);
+  const confidence = valueOrDash(decision.confidence, (value) => value.toFixed(2)).padStart(COLUMN_WIDTH.confidence);
+  const latency = valueOrDash(decision.latencyMs).padStart(COLUMN_WIDTH.latencyMs);
+  return `tick ${tick}  life ${life}  ${direction}  conf ${confidence}  ${latency} ms  ${decision.outcome}`;
 }
 
 // activeRun is a run number, or null; unknownRunActive is set by a 409 until an ended event.
