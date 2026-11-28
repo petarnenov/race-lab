@@ -646,6 +646,61 @@ test('B6: mouse frames that carry a poison and a game over by poison are played 
   assertCounts(result.summary, { applied: 2 });
 });
 
+test('B8: the Jev state carries poison and poisonFromHead, null when the mouse frame has no poison', TEST_OPTIONS, async (t) => {
+  const poison = { x: 15, y: 2 };
+  const game = await startFakeGame(t, {
+    game: ({ fake, response }) => {
+      fake.write(tickText(0, { mouse: { poison: null } }));
+      sendJson(response, 200);
+    },
+  });
+  const jev = createFakeJev({ answer: () => ok('up') });
+  const run = playRun({ gameUrl: game.url, lives: 1, jev });
+  await game.until(() => game.directions().length === 1);
+  await game.write(tickText(1, { mouse: { poison } }));
+  await game.until(() => game.directions().length === 2);
+  await game.write(overText(2, 2));
+  await run;
+
+  assert.equal(jev.calls[0].state.poison, null);
+  assert.equal(jev.calls[0].state.poisonFromHead, null);
+  assert.deepEqual(jev.calls[1].state.poison, poison);
+  assert.deepEqual(jev.calls[1].state.poisonFromHead, {
+    dx: 5,
+    dy: -8,
+    text: 'from the head, the poisonous mouse is 8 cells up and 5 cells right',
+  });
+});
+
+const BAD_POISONS = [
+  ['a string', 'x'],
+  ['a number', 7],
+  ['a cell with a string x', { x: '1', y: 2 }],
+  ['a cell with a fractional x', { x: 1.5, y: 2 }],
+];
+
+for (const [name, poison] of BAD_POISONS) {
+  test(`B8: a mouse poison that is ${name} ends the run with bad-stream`, TEST_OPTIONS, async () => {
+    const text = frameText('snake', snakeData()) + frameText('mouse', mouseData({ poison }));
+
+    const { result, jev } = await playWithStubbedStream(text);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'bad-stream');
+    assert.equal(jev.calls.length, 0);
+  });
+}
+
+for (const [name, mouse] of [['absent', {}], ['null', { poison: null }], ['an integer cell', { poison: { x: 1, y: 2 } }]]) {
+  test(`B8: a mouse poison that is ${name} is accepted by the validation`, TEST_OPTIONS, async () => {
+    const text = frameText('snake', snakeData({ status: 'ready' })) + frameText('mouse', mouseData(mouse));
+
+    const { result } = await playWithStubbedStream(text);
+
+    assert.equal(result.reason, 'stream-ended');
+  });
+}
+
 test('AC3: frames of an earlier game read before the life starts (over, or running after tick 0) are ignored', TEST_OPTIONS, async (t) => {
   const stale = overText(7, 9) + tickText(5);
   const game = await startManualGame(t, { events: openStreamWith(stale) });

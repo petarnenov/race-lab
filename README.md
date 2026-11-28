@@ -99,4 +99,4 @@ A red poisonous mouse can appear while a game is running.
 - Distance: a poisonous mouse appears only at least 3 cells from the snake's head, measured as the larger of the horizontal and vertical distance (exactly 3 is allowed), and never on the snake or on the normal mouse. A normal mouse is never placed on the poison cell.
 - Chance and lifetime: there is at most one poisonous mouse. On each running tick with none present, one appears with a 5 % chance. It disappears after 30 ticks; nothing new appears on the tick it disappears. It does not age or appear while the game is ready or over.
 - `GET /api/state`, `POST /api/game` and `POST /api/direction` do not carry the poison; their answers are unchanged.
-- The agent player ignores the `poison` field: the state and question it sends to Jev are unchanged.
+- The agent player tells Jev about it: the state carries `poison` (the cell, or `null`) and `poisonFromHead` (its offset from the head), a move into it has the result `poison`, and the instructions say never to choose it.
