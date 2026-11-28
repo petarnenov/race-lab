@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+
+import { createEventStream } from '../src/event-stream.js';
+
+const STATE = {
+  status: 'running',
+  tick: 3,
+  score: 1,
+  direction: 'right',
+  snake: [
+    { x: 4, y: 5 },
+    { x: 3, y: 5 },
+  ],
+  mouse: { x: 7, y: 8 },
+};
+
+function fakeResponse() {
+  const response = new EventEmitter();
+  response.head = null;
+  response.writes = [];
+  response.destroyed = false;
+  response.writableEnded = false;
+  response.writeHead = (status, headers) => {
+    response.head = { status, headers };
+  };
+  response.write = (text) => {
+    response.writes.push(text);
+    return true;
+  };
+  response.end = () => {
+    response.writableEnded = true;
+  };
+  return response;
+}
+
+const SNAKE_FRAME =
+  'event: snake\ndata: {"tick":3,"status":"running","score":1,"direction":"right",' +
+  '"segments":[{"x":4,"y":5},{"x":3,"y":5}]}\n\n';
+const MOUSE_FRAME = 'event: mouse\ndata: {"tick":3,"x":7,"y":8}\n\n';
+
+test('broadcast writes a snake frame then a mouse frame in SSE format', () => {
+  const stream = createEventStream();
+  const response = fakeResponse();
+  stream.add(response, STATE);
+
+  assert.deepEqual(response.head, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    },
+  });
+  assert.equal(response.writes.join(''), SNAKE_FRAME + MOUSE_FRAME);
+
+  stream.broadcast({ ...STATE, tick: 4, mouse: { x: 1, y: 2 } });
+
+  const sent = response.writes.join('').slice((SNAKE_FRAME + MOUSE_FRAME).length);
+  assert.equal(
+    sent,
+    SNAKE_FRAME.replace('"tick":3', '"tick":4') + 'event: mouse\ndata: {"tick":4,"x":1,"y":2}\n\n',
+  );
+  assert.equal(stream.size(), 1);
+});
+
+test('a client whose response is closed is removed and not written to', () => {
+  const stream = createEventStream();
+  const closed = fakeResponse();
+  const destroyed = fakeResponse();
+  const ended = fakeResponse();
+  const alive = fakeResponse();
+  for (const response of [closed, destroyed, ended, alive]) {
+    stream.add(response, STATE);
+  }
+  assert.equal(stream.size(), 4);
+
+  closed.emit('close');
+  assert.equal(stream.size(), 3);
+  destroyed.destroyed = true;
+  ended.writableEnded = true;
+  const writesBefore = [closed, destroyed, ended].map((response) => response.writes.length);
+
+  stream.broadcast({ ...STATE, tick: 4 });
+
+  assert.deepEqual(
+    [closed, destroyed, ended].map((response) => response.writes.length),
+    writesBefore,
+  );
+  assert.equal(alive.writes.length, 2);
+  assert.equal(stream.size(), 1);
+});

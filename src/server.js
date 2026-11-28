@@ -1,0 +1,68 @@
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readConfig } from './config.js';
+import { createGameApp } from './game-app.js';
+
+const HOST = '127.0.0.1';
+
+const CONFIG_ERROR_MESSAGES = {
+  'invalid-tick-ms': 'Invalid TICK_MS: expected a positive whole number of milliseconds',
+  'invalid-port': 'Invalid PORT: expected a whole number from 0 to 65535',
+};
+
+function listen(app, port) {
+  return new Promise((resolve) => {
+    const onError = () => resolve({ listening: false });
+    app.server.once('error', onError);
+    app.server.listen(port, HOST, () => {
+      app.server.off('error', onError);
+      resolve({ listening: true, boundPort: app.server.address().port });
+    });
+  });
+}
+
+export async function main({
+  env,
+  log,
+  random = Math.random,
+  clock = { setInterval, clearInterval },
+}) {
+  const configResult = readConfig(env);
+  if (!configResult.ok) {
+    log(CONFIG_ERROR_MESSAGES[configResult.reason]);
+    return { ok: false };
+  }
+  const { tickMs, port } = configResult.config;
+  const app = createGameApp({ tickMs, random, clock });
+  const outcome = await listen(app, port);
+  if (!outcome.listening) {
+    log(`Could not listen on port ${port}`);
+    await app.close();
+    return { ok: false };
+  }
+  log(`race-lab listening on http://${HOST}:${outcome.boundPort} (tick ${tickMs} ms)`);
+  return { ok: true, app, port: outcome.boundPort };
+}
+
+function isThisModule(path) {
+  try {
+    return realpathSync(path) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+function isDirectExecution() {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  return isThisModule(entry) || isThisModule(`${entry}.js`);
+}
+
+if (isDirectExecution()) {
+  const result = await main({ env: process.env, log: console.log });
+  if (!result.ok) {
+    process.exitCode = 1;
+  }
+}

@@ -1,0 +1,37 @@
+const DEFAULT_TICK_MS = 150;
+const DEFAULT_PORT = 3000;
+const MAX_PORT = 65535;
+
+function isAbsent(value) {
+  return value === undefined || value === '';
+}
+
+function readTickMs(value) {
+  if (isAbsent(value)) {
+    return DEFAULT_TICK_MS;
+  }
+  return /^[1-9][0-9]*$/.test(value) ? Number(value) : null;
+}
+
+function readPort(value) {
+  if (isAbsent(value)) {
+    return DEFAULT_PORT;
+  }
+  if (!/^[0-9]+$/.test(value)) {
+    return null;
+  }
+  const port = Number(value);
+  return port <= MAX_PORT ? port : null;
+}
+
+export function readConfig(env) {
+  const tickMs = readTickMs(env.TICK_MS);
+  if (tickMs === null) {
+    return { ok: false, reason: 'invalid-tick-ms' };
+  }
+  const port = readPort(env.PORT);
+  if (port === null) {
+    return { ok: false, reason: 'invalid-port' };
+  }
+  return { ok: true, config: { tickMs, port } };
+}
