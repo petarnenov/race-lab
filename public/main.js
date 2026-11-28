@@ -13,6 +13,20 @@ import {
   parseMouseData,
   parseSnakeData,
 } from '/snake-view.js';
+import {
+  applyAgentEvent,
+  applyDecision,
+  createAgentControls,
+  initialAgentView,
+  isStartEnabled,
+  lineTexts,
+  markStartAnswered,
+  markStartRequested,
+  markStreamError,
+  markStreamOpen,
+  parseAgentData,
+  parseDecisionData,
+} from '/agent-view.js';
 
 const BOARD_PIXELS = GRID_SIZE * CELL_SIZE;
 const COLORS = { board: '#1b2430', grid: '#2a3646', mouse: '#e8a33d', head: '#7ddc7a', body: '#3fa34d' };
@@ -23,9 +37,13 @@ const scoreElement = document.getElementById('score');
 const statusElement = document.getElementById('status');
 const noticeElement = document.getElementById('notice');
 const startButton = document.getElementById('start');
+const agentButton = document.getElementById('agent');
+const decisionsElement = document.getElementById('decisions');
 
 const controls = createControls({ fetch: window.fetch.bind(window) });
+const agentControls = createAgentControls({ fetch: window.fetch.bind(window) });
 let view = initialView();
+let agentView = initialAgentView();
 
 function drawBoard() {
   context.fillStyle = COLORS.board;
@@ -59,6 +77,21 @@ function update(change) {
   render();
 }
 
+function renderAgent() {
+  agentButton.disabled = !isStartEnabled(agentView);
+  const items = lineTexts(agentView).map((text) => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  });
+  decisionsElement.replaceChildren(...items);
+}
+
+function updateAgent(change) {
+  agentView = change(agentView);
+  renderAgent();
+}
+
 function showResult(result) {
   noticeElement.textContent = result.ok || result.notice === null ? '' : result.notice;
 }
@@ -72,11 +105,28 @@ function onFrame(parse, apply) {
   };
 }
 
+function onAgentFrame(parse, apply) {
+  return (event) => {
+    const parsed = parse(event.data);
+    if (parsed.ok) {
+      updateAgent((current) => apply(current, parsed.frame));
+    }
+  };
+}
+
 const events = new EventSource('/api/events');
 events.addEventListener('snake', onFrame(parseSnakeData, applySnake));
 events.addEventListener('mouse', onFrame(parseMouseData, applyMouse));
-events.addEventListener('open', () => update(markConnected));
-events.addEventListener('error', () => update(markDisconnected));
+events.addEventListener('agent', onAgentFrame(parseAgentData, applyAgentEvent));
+events.addEventListener('decision', onAgentFrame(parseDecisionData, applyDecision));
+events.addEventListener('open', () => {
+  update(markConnected);
+  updateAgent(markStreamOpen);
+});
+events.addEventListener('error', () => {
+  update(markDisconnected);
+  updateAgent(markStreamError);
+});
 
 window.addEventListener('keydown', async (event) => {
   const direction = directionForKey(event.key);
@@ -91,4 +141,15 @@ startButton.addEventListener('click', async () => {
   showResult(await controls.startGame());
 });
 
+agentButton.addEventListener('click', async () => {
+  if (!isStartEnabled(agentView)) {
+    return;
+  }
+  updateAgent(markStartRequested);
+  const result = await agentControls.startAgent();
+  showResult(result);
+  updateAgent((current) => markStartAnswered(current, result));
+});
+
 render();
+renderAgent();

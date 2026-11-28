@@ -6,8 +6,46 @@ body {
 }
 
 main {
-  width: 400px;
+  width: 920px;
   margin: 2rem auto;
+}
+
+.hud,
+#notice,
+.controls {
+  width: 400px;
+}
+
+.stage {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.window {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  background: #000000;
+  border: 1px solid #2a3646;
+  box-sizing: border-box;
+}
+
+#decisions {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  list-style: none;
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: #33ff33;
+  background: #000000;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre;
+  color-scheme: dark;
+  scrollbar-color: #33ff33 #000000;
 }
 
 h1 {
@@ -22,6 +60,7 @@ h1 {
 
 canvas {
   display: block;
+  flex: none;
   width: 400px;
   height: 400px;
   border: 1px solid #2a3646;
