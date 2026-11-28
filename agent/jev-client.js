@@ -126,6 +126,7 @@ export function createJevClient({
   model = DEFAULT_MODEL,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   fetch = globalThis.fetch,
+  log = () => {},
 } = {}) {
   validateOptions({ baseUrl, model, timeoutMs, fetch });
   const url = baseUrl.replace(/\/+$/, '') + ENDPOINT_PATH;
@@ -146,17 +147,23 @@ export function createJevClient({
     if (!isSerializable(state)) return failure('invalid-state');
 
     const signal = AbortSignal.timeout(timeoutMs);
+    const body = buildBody(model, state);
+    log(`jev request: ${body}`);
     let text;
     try {
-      const response = await send(key, buildBody(model, state), signal);
+      const response = await send(key, body, signal);
       if (response.status < 200 || response.status > 299) {
         await discardBody(response);
+        log(`jev response: http-error status ${response.status}`);
         return { ok: false, reason: 'http-error', status: response.status };
       }
       text = await response.text();
     } catch {
-      return failure(signal.aborted ? 'timeout' : 'network-error');
+      const reason = signal.aborted ? 'timeout' : 'network-error';
+      log(`jev response: ${reason}`);
+      return failure(reason);
     }
+    log(`jev response: ${text}`);
 
     const json = parseJson(text);
     return (json && toChoiceResult(json.parsed)) ?? failure('invalid-answer');

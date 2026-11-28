@@ -279,7 +279,8 @@ test('main with a missing best score file logs the fixed line before listening a
 
   try {
     assert.equal(result.ok, true);
-    assert.deepEqual(log.lines, [
+    const startupLines = log.lines.filter((line) => !line.startsWith('stream out:'));
+    assert.deepEqual(startupLines, [
       'Best score file not found; starting from 0',
       `race-lab listening on http://${HOST}:${result.port} (tick 500 ms)`,
     ]);

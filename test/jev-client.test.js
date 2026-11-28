@@ -522,3 +522,38 @@ test('no outcome contains the key and the module writes nothing to the console',
   assert.equal(results.length, 7);
   for (const spy of spies) assert.equal(spy.mock.callCount(), 0);
 });
+
+test('logs the request body and the raw answer text without the key', async () => {
+  const lines = [];
+  const answerText = JSON.stringify(validAnswer('up'));
+  const client = createJevClient({
+    env: { JEV_MAF_LAB: FAKE_KEY },
+    log: (line) => lines.push(line),
+    fetch: async () => new Response(answerText, { status: 200 }),
+  });
+
+  const result = await client.chooseDirection(STATE);
+
+  assert.equal(result.ok, true);
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0].startsWith('jev request: {'));
+  assert.ok(lines[0].includes('"questions"'));
+  assert.equal(lines[1], `jev response: ${answerText}`);
+  assert.ok(lines.every((line) => !line.includes(FAKE_KEY)));
+});
+
+test('logs a network failure reason', async () => {
+  const lines = [];
+  const client = createJevClient({
+    env: { JEV_MAF_LAB: FAKE_KEY },
+    log: (line) => lines.push(line),
+    fetch: async () => {
+      throw new TypeError('fetch failed');
+    },
+  });
+
+  const result = await client.chooseDirection(STATE);
+
+  assert.deepEqual(result, { ok: false, reason: 'network-error' });
+  assert.equal(lines.at(-1), 'jev response: network-error');
+});
