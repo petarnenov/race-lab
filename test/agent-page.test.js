@@ -452,6 +452,7 @@ test('main.js: snake and mouse frames still draw the status and score, and Start
   const { fetch, calls } = recordingFetch(() => jsonAnswer(200, {}));
   const main = await loadMain(fetch);
   const score = main.page.element('score');
+  const status = main.page.element('status');
 
   main.stream.listeners.get('open')();
   main.frame('snake', {
@@ -463,12 +464,35 @@ test('main.js: snake and mouse frames still draw the status and score, and Start
       { x: 5, y: 5 },
       { x: 4, y: 5 },
     ],
+    bestScore: 5,
   });
   main.frame('mouse', { tick: 4, x: 7, y: 7 });
   await main.clickStart();
 
   assert.equal(score.textContent, 'Score: 3');
+  assert.equal(status.textContent, 'Running');
   assert.deepEqual(calls.map((call) => call.path), ['/api/game']);
+});
+
+test('main.js renders Max Score: n from a snake frame into #best', async () => {
+  const { fetch } = recordingFetch(() => jsonAnswer(200, {}));
+  const main = await loadMain(fetch);
+  const best = main.page.element('best');
+
+  main.stream.listeners.get('open')();
+  main.frame('snake', {
+    tick: 4,
+    status: 'running',
+    score: 3,
+    direction: 'right',
+    segments: [
+      { x: 5, y: 5 },
+      { x: 4, y: 5 },
+    ],
+    bestScore: 5,
+  });
+
+  assert.equal(best.textContent, 'Max Score: 5');
 });
 
 // ================================================================ B3: Stop agent button

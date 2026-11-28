@@ -197,8 +197,8 @@ async function startFixture(t, { random = () => 0, tickMs = 150 } = {}) {
   };
 }
 
-function snakeFrame(tick, status, score, segments) {
-  return { event: 'snake', data: { tick, status, score, direction: 'right', segments } };
+function snakeFrame(tick, status, score, segments, bestScore) {
+  return { event: 'snake', data: { tick, status, score, direction: 'right', segments, bestScore } };
 }
 
 function mouseFrame(tick, x, y) {
@@ -246,7 +246,7 @@ test('GET /api/events answers 200 text/event-stream and sends a snake and a mous
 
   assert.equal(client.response.statusCode, 200);
   assert.equal(client.response.headers['content-type'], 'text/event-stream');
-  assert.deepEqual(frames, [snakeFrame(0, 'ready', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+  assert.deepEqual(frames, [snakeFrame(0, 'ready', 0, START_SNAKE, 0), mouseFrame(0, 0, 0)]);
 });
 
 test('every tick of a running game sends one snake and one mouse event with the contract\'s fields', TEST_OPTIONS, async (t) => {
@@ -259,7 +259,7 @@ test('every tick of a running game sends one snake and one mouse event with the 
     clock.tick();
     const frames = await client.waitForFrames(2 * (tickNumber + 1));
     const [snake, mouse] = frames.slice(-2);
-    assert.deepEqual(Object.keys(snake.data), ['tick', 'status', 'score', 'direction', 'segments']);
+    assert.deepEqual(Object.keys(snake.data), ['tick', 'status', 'score', 'direction', 'segments', 'bestScore']);
     assert.deepEqual(Object.keys(mouse.data), ['tick', 'x', 'y']);
     assert.equal(snake.event, 'snake');
     assert.equal(mouse.event, 'mouse');
@@ -284,7 +284,7 @@ test('the tick loop does not start a ready game and sends nothing while ready', 
   assert.equal(app.getState().tick, 0);
   app.startNewGame();
   const frames = await client.waitForFrames(4);
-  assert.deepEqual(frames.slice(2), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+  assert.deepEqual(frames.slice(2), [snakeFrame(0, 'running', 0, START_SNAKE, 0), mouseFrame(0, 0, 0)]);
 });
 
 test('a finished game sends its final tick once and then nothing', TEST_OPTIONS, async (t) => {
@@ -306,7 +306,7 @@ test('a finished game sends its final tick once and then nothing', TEST_OPTIONS,
   const overFrames = frames.filter((frame) => frame.event === 'snake' && frame.data.status === 'over');
   assert.equal(overFrames.length, 1);
   assert.equal(overFrames[0].data.tick, 10);
-  assert.deepEqual(frames.slice(22), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+  assert.deepEqual(frames.slice(22), [snakeFrame(0, 'running', 0, START_SNAKE, 0), mouseFrame(0, 0, 0)]);
 });
 
 test('stream positions equal /api/state for every tick of a scripted game that eats a mouse', TEST_OPTIONS, async (t) => {
@@ -444,7 +444,7 @@ test('startNewGame starts a running game at tick 0 and broadcasts it, also as a 
   assert.equal(started.score, 0);
   assert.deepEqual(app.getState(), started);
   let frames = await client.waitForFrames(4);
-  assert.deepEqual(frames.slice(2), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+  assert.deepEqual(frames.slice(2), [snakeFrame(0, 'running', 0, START_SNAKE, 0), mouseFrame(0, 0, 0)]);
 
   clock.tick();
   clock.tick();
@@ -455,7 +455,7 @@ test('startNewGame starts a running game at tick 0 and broadcasts it, also as a 
   assert.equal(restarted.status, 'running');
   assert.deepEqual(restarted.snake, START_SNAKE);
   frames = await client.waitForFrames(10);
-  assert.deepEqual(frames.slice(8), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 12, 10)]);
+  assert.deepEqual(frames.slice(8), [snakeFrame(0, 'running', 0, START_SNAKE, 0), mouseFrame(0, 12, 10)]);
   assert.equal(random.calls, 3);
 });
 
@@ -484,4 +484,175 @@ test('the app schedules its tick with the configured interval', () => {
     assert.equal(clock.intervals[0].ms, tickMs);
     assert.equal(app.getState().status, 'ready');
   }
+});
+
+// ================================================================ B4: Max Score (bestScore)
+
+const MOUSE_AT_12_10 = 209.5 / 397;
+const MOUSE_AT_11_10 = 208.5 / 397;
+const MOUSE_AT_12_10_AFTER_ONE_EAT = 208.5 / 396;
+const FIRST_FREE_CELL = 0;
+
+function bestScoreOf(frame) {
+  return frame.data.bestScore;
+}
+
+function snakeFramesOf(frames) {
+  return frames.filter((frame) => frame.event === 'snake');
+}
+
+// Random script: app creation, first game's mouse at (12,10), the mouse drawn after the first eat.
+async function startFixtureWithOneMouseEaten(t, extraRandomValues = []) {
+  const random = scriptedRandom([FIRST_FREE_CELL, MOUSE_AT_12_10, FIRST_FREE_CELL, ...extraRandomValues]);
+  const fixture = await startFixture(t, { random });
+  fixture.app.startNewGame();
+  fixture.clock.tick();
+  fixture.clock.tick();
+  assert.equal(fixture.app.getState().score, 1);
+  return fixture;
+}
+
+test('the snake frame of the tick that eats the mouse already carries the new score as bestScore', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([FIRST_FREE_CELL, MOUSE_AT_12_10, FIRST_FREE_CELL]);
+  const { app, clock, connect } = await startFixture(t, { random });
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  clock.tick();
+  clock.tick();
+  const frames = await client.waitForFrames(6);
+
+  const snakes = snakeFramesOf(frames);
+  assert.deepEqual(snakes.map((frame) => [frame.data.tick, frame.data.score, bestScoreOf(frame)]), [
+    [0, 0, 0],
+    [1, 0, 0],
+    [2, 1, 1],
+  ]);
+});
+
+test('startNewGame after a scored game keeps bestScore in the frame while score is 0', TEST_OPTIONS, async (t) => {
+  const { app, connect } = await startFixtureWithOneMouseEaten(t, [FIRST_FREE_CELL]);
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  app.startNewGame();
+  const frames = await client.waitForFrames(4);
+
+  const restart = snakeFramesOf(frames).at(-1);
+  assert.equal(restart.data.tick, 0);
+  assert.equal(restart.data.score, 0);
+  assert.equal(bestScoreOf(restart), 1);
+});
+
+test('POST /api/game after a scored game keeps bestScore in the frame while score is 0', TEST_OPTIONS, async (t) => {
+  const { port, connect } = await startFixtureWithOneMouseEaten(t, [FIRST_FREE_CELL]);
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  const reply = await requestText(port, { method: 'POST', path: '/api/game' });
+  const frames = await client.waitForFrames(4);
+
+  assert.equal(reply.status, 200);
+  const restart = snakeFramesOf(frames).at(-1);
+  assert.equal(restart.data.tick, 0);
+  assert.equal(restart.data.score, 0);
+  assert.equal(bestScoreOf(restart), 1);
+});
+
+test('a later game that scores 1 while bestScore is 2 keeps bestScore 2', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([
+    FIRST_FREE_CELL,
+    MOUSE_AT_11_10,
+    MOUSE_AT_12_10_AFTER_ONE_EAT,
+    FIRST_FREE_CELL,
+    MOUSE_AT_11_10,
+    FIRST_FREE_CELL,
+  ]);
+  const { app, clock, connect } = await startFixture(t, { random });
+  const client = await connect();
+  await client.waitForFrames(2);
+  app.startNewGame();
+  clock.tick();
+  clock.tick();
+  assert.equal(app.getState().score, 2);
+
+  app.startNewGame();
+  clock.tick();
+  assert.equal(app.getState().score, 1);
+  const frames = await client.waitForFrames(2 * 6);
+
+  const snakes = snakeFramesOf(frames);
+  assert.equal(snakes.at(-1).data.score, 1);
+  assert.deepEqual(snakes.map(bestScoreOf), [0, 0, 1, 2, 2, 2]);
+});
+
+test('two stream clients receive the same bestScore', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([FIRST_FREE_CELL, MOUSE_AT_12_10, FIRST_FREE_CELL]);
+  const { app, clock, connect } = await startFixture(t, { random });
+  app.startNewGame();
+  const clients = [await connect(), await connect()];
+  await untilClientCount(app, 2);
+
+  clock.tick();
+  clock.tick();
+  const [first, second] = await Promise.all(clients.map((client) => client.waitForFrames(6)));
+
+  assert.equal(bestScoreOf(snakeFramesOf(first).at(-1)), 1);
+  assert.deepEqual(snakeFramesOf(second).map(bestScoreOf), snakeFramesOf(first).map(bestScoreOf));
+});
+
+test('a client that connects after scoring gets the current bestScore in its first frame', TEST_OPTIONS, async (t) => {
+  const { app, connect } = await startFixtureWithOneMouseEaten(t, [FIRST_FREE_CELL]);
+  app.startNewGame();
+
+  const client = await connect();
+  const [first] = await client.waitForFrames(2);
+
+  assert.equal(first.event, 'snake');
+  assert.equal(first.data.score, 0);
+  assert.equal(bestScoreOf(first), 1);
+});
+
+test('the first frame of a fresh app has bestScore 0', TEST_OPTIONS, async (t) => {
+  const { connect } = await startFixture(t);
+
+  const client = await connect();
+  const [first] = await client.waitForFrames(2);
+
+  assert.equal(first.event, 'snake');
+  assert.equal(bestScoreOf(first), 0);
+});
+
+test('each app instance starts its bestScore at 0, so no module state is shared', TEST_OPTIONS, async (t) => {
+  const scored = await startFixtureWithOneMouseEaten(t);
+  const fresh = await startFixture(t);
+
+  const scoredClient = await scored.connect();
+  const freshClient = await fresh.connect();
+  const [scoredFirst] = await scoredClient.waitForFrames(2);
+  const [freshFirst] = await freshClient.waitForFrames(2);
+
+  assert.equal(bestScoreOf(scoredFirst), 1);
+  assert.equal(bestScoreOf(freshFirst), 0);
+});
+
+test('GET /api/state carries no bestScore key after a game has scored', TEST_OPTIONS, async (t) => {
+  const { port } = await startFixtureWithOneMouseEaten(t);
+
+  const state = await getState(port);
+
+  assert.equal(state.score, 1);
+  assert.equal(Object.hasOwn(state, 'bestScore'), false);
+});
+
+test('the POST /api/game answer carries no bestScore key after a game has scored', TEST_OPTIONS, async (t) => {
+  const { port } = await startFixtureWithOneMouseEaten(t, [FIRST_FREE_CELL]);
+
+  const reply = await requestText(port, { method: 'POST', path: '/api/game' });
+
+  assert.equal(reply.status, 200);
+  const answered = JSON.parse(reply.body);
+  assert.equal(answered.score, 0);
+  assert.equal(Object.hasOwn(answered, 'bestScore'), false);
 });

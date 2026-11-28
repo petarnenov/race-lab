@@ -263,7 +263,7 @@ test('POST /api/game sends the new game on the stream at tick 0', TEST_OPTIONS, 
   const frames = await client.waitForFrames(4);
 
   assert.deepEqual(frames.slice(2), [
-    { event: 'snake', data: { tick: 0, status: 'running', score: 0, direction: 'right', segments: START_SNAKE } },
+    { event: 'snake', data: { tick: 0, status: 'running', score: 0, direction: 'right', segments: START_SNAKE, bestScore: 0 } },
     { event: 'mouse', data: { tick: 0, x: 0, y: 0 } },
   ]);
 });
@@ -299,6 +299,7 @@ test('a direction change appears in the next snake event and moves the head that
       score: 0,
       direction: 'up',
       segments: [{ x: 10, y: 9 }, { x: 10, y: 10 }, { x: 9, y: 10 }],
+      bestScore: 0,
     },
   });
   assert.deepEqual(frames[3], { event: 'mouse', data: { tick: 1, x: 0, y: 0 } });
@@ -413,6 +414,7 @@ test('a complete game played through the API alone eats a mouse and ends at a wa
     score: 1,
     direction: 'right',
     segments: finalState.snake,
+    bestScore: 1,
   });
   assert.deepEqual(frames[29], { event: 'mouse', data: { tick: 13, x: 0, y: 0 } });
   assert.equal(random.calls, 3);

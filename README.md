@@ -62,7 +62,7 @@ Other methods on `/api/agent/stop` answer 404 `{"error":"not-found"}`.
 
 `npm start` reads `JEV_MAF_LAB`, `LIVES`, `JEV_BASE_URL`, `JEV_MODEL` and `JEV_TIMEOUT_MS` for this route, with the meaning and defaults of the table above, and ignores `GAME_URL`.
 
-Two named events on `GET /api/events` report the run. The `snake` and `mouse` events are unchanged.
+Two named events on `GET /api/events` report the run. The `mouse` event is unchanged; the `snake` event ends with `bestScore` (see Best score below).
 
 - `agent` at the start: `{"run":n,"status":"started","lives":L}`.
 - `decision`, once per decision: `{"run":n,"seq":k,"life":l,"tick":t,"direction":d,"confidence":c,"latencyMs":m,"outcome":o}`.
@@ -80,3 +80,10 @@ Notes:
 - The default tick is 500 ms, chosen so that a Jev answer (about 150 to 300 ms) arrives before the next tick; with a shorter `TICK_MS` more answers count as `late`.
 - While a run is active, the keyboard and `POST /api/direction` still steer the same game, and `POST /api/game` restarts it.
 - Starting a run restarts the current game, also one being played by hand.
+
+## Best score
+
+- Every `snake` frame on `GET /api/events` ends with `bestScore`: the highest score of any game, human or agent, since the server started.
+- It is 0 before any game has scored, never falls when a new game starts, and resets when the server restarts.
+- The page shows it as "Max Score".
+- It differs from the `best` field of the agent end event, which is the best score of one run.

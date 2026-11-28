@@ -24,7 +24,7 @@ const START_SNAKE = [
 ];
 
 function snakeData(overrides = {}) {
-  return JSON.stringify({ tick: 0, status: 'running', score: 0, direction: 'right', segments: START_SNAKE, ...overrides });
+  return JSON.stringify({ tick: 0, status: 'running', score: 0, direction: 'right', segments: START_SNAKE, bestScore: 0, ...overrides });
 }
 
 function mouseData(overrides = {}) {
@@ -76,19 +76,19 @@ test('snake and mouse frames update the view and the cells to draw at their grid
 });
 
 test('describeView shows the score and a fixed status text for each state', TEST_OPTIONS, () => {
-  const running = viewAfter(snakeData({ score: 7 }), mouseData());
+  const running = viewAfter(snakeData({ score: 7, bestScore: 9 }), mouseData());
   const cases = [
-    { name: 'before the first frame', view: initialView(), scoreText: 'Score: 0', statusText: 'Connecting…' },
-    { name: 'ready', view: viewAfter(snakeData({ status: 'ready' }), mouseData()), scoreText: 'Score: 0', statusText: 'Press Start to play' },
-    { name: 'running', view: running, scoreText: 'Score: 7', statusText: 'Running' },
-    { name: 'over', view: viewAfter(snakeData({ status: 'over', score: 12 }), mouseData()), scoreText: 'Score: 12', statusText: 'Game over' },
-    { name: 'disconnected', view: markDisconnected(running), scoreText: 'Score: 7', statusText: 'Connection lost, reconnecting…' },
-    { name: 'reconnected', view: markConnected(markDisconnected(running)), scoreText: 'Score: 7', statusText: 'Running' },
-    { name: 'disconnected before a frame', view: markDisconnected(initialView()), scoreText: 'Score: 0', statusText: 'Connecting…' },
+    { name: 'before the first frame', view: initialView(), scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Connecting…' },
+    { name: 'ready', view: viewAfter(snakeData({ status: 'ready' }), mouseData()), scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Press Start to play' },
+    { name: 'running', view: running, scoreText: 'Score: 7', bestText: 'Max Score: 9', statusText: 'Running' },
+    { name: 'over', view: viewAfter(snakeData({ status: 'over', score: 12, bestScore: 12 }), mouseData()), scoreText: 'Score: 12', bestText: 'Max Score: 12', statusText: 'Game over' },
+    { name: 'disconnected', view: markDisconnected(running), scoreText: 'Score: 7', bestText: 'Max Score: 9', statusText: 'Connection lost, reconnecting…' },
+    { name: 'reconnected', view: markConnected(markDisconnected(running)), scoreText: 'Score: 7', bestText: 'Max Score: 9', statusText: 'Running' },
+    { name: 'disconnected before a frame', view: markDisconnected(initialView()), scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Connecting…' },
   ];
 
-  for (const { name, view, scoreText, statusText } of cases) {
-    assert.deepEqual(describeView(view), { scoreText, statusText }, name);
+  for (const { name, view, scoreText, bestText, statusText } of cases) {
+    assert.deepEqual(describeView(view), { scoreText, bestText, statusText }, name);
   }
 });
 
@@ -105,6 +105,10 @@ const INVALID_SNAKE_DATA = [
   { name: 'an unknown status', text: snakeData({ status: 'paused' }) },
   { name: 'an inherited status name', text: snakeData({ status: 'constructor' }) },
   { name: 'a negative score', text: snakeData({ score: -1 }) },
+  { name: 'a missing bestScore', text: JSON.stringify({ tick: 0, status: 'running', score: 0, direction: 'right', segments: START_SNAKE }) },
+  { name: 'a negative bestScore', text: snakeData({ bestScore: -1 }) },
+  { name: 'a fractional bestScore', text: snakeData({ bestScore: 1.5 }) },
+  { name: 'a string bestScore', text: snakeData({ bestScore: '3' }) },
   { name: 'an unknown direction', text: snakeData({ direction: 'sideways' }) },
   { name: 'segments that are not an array', text: snakeData({ segments: 'abc' }) },
   { name: 'a segment that is null', text: snakeData({ segments: [null] }) },
@@ -160,8 +164,32 @@ test('a tick-0 frame after a higher tick replaces the view', TEST_OPTIONS, () =>
   assert.equal(restarted.score, 0);
   assert.deepEqual(restarted.segments, START_SNAKE);
   assert.deepEqual(restarted.mouse, { x: 13, y: 7 });
-  assert.deepEqual(describeView(restarted), { scoreText: 'Score: 0', statusText: 'Running' });
+  assert.deepEqual(describeView(restarted), { scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Running' });
   assert.equal(cellsToDraw(restarted).length, 4);
+});
+
+test('initialView starts with a bestScore of 0 and describeView shows it as Max Score: 0', TEST_OPTIONS, () => {
+  assert.equal(initialView().bestScore, 0);
+  assert.equal(describeView(initialView()).bestText, 'Max Score: 0');
+});
+
+test('a valid snake frame carries bestScore into the parsed frame and the view', TEST_OPTIONS, () => {
+  const parsed = parseSnakeData(snakeData({ tick: 2, score: 1, bestScore: 4 }));
+
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.frame.bestScore, 4);
+  assert.equal(applySnake(initialView(), parsed.frame).bestScore, 4);
+});
+
+test('applySnake shows a lower bestScore as sent, as after a server restart', TEST_OPTIONS, () => {
+  const high = viewAfter(snakeData({ tick: 5, score: 6, bestScore: 6 }), mouseData({ tick: 5 }));
+  const lower = parseSnakeData(snakeData({ tick: 0, score: 0, bestScore: 0 }));
+
+  const afterRestart = applySnake(high, lower.frame);
+
+  assert.equal(high.bestScore, 6);
+  assert.equal(afterRestart.bestScore, 0);
+  assert.equal(describeView(afterRestart).bestText, 'Max Score: 0');
 });
 
 const KEY_TABLE = [

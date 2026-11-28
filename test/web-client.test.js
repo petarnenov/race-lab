@@ -227,7 +227,7 @@ test('the page controls steer and restart a real game through the API (restart a
   const steered = viewFromFrames(await framesAfter(1));
   assert.equal(steered.tick, 3);
   assert.deepEqual(steered.segments[0], { x: 12, y: 11 });
-  assert.deepEqual(describeView(steered), { scoreText: 'Score: 0', statusText: 'Running' });
+  assert.deepEqual(describeView(steered), { scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Running' });
 
   assert.deepEqual(await controls.startGame(), { ok: true });
   const restartFrames = await framesAfter(1);
@@ -260,7 +260,7 @@ test('a game steered by another API client is shown live in the page view (inclu
 
   assert.equal((await postGame()).status, 200);
   const started = viewFromFrames(await framesAfter(1));
-  assert.deepEqual(describeView(started), { scoreText: 'Score: 0', statusText: 'Running' });
+  assert.deepEqual(describeView(started), { scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Running' });
   assert.deepEqual(cellsToDraw(started), [
     MOUSE_CELL,
     { kind: 'head', x: 200, y: 200, size: 20 },
@@ -286,5 +286,5 @@ test('a game steered by another API client is shown live in the page view (inclu
   tickTimes(clock, TICKS_UNTIL_RIGHT_WALL);
   const over = viewFromFrames(await framesAfter(TICKS_UNTIL_RIGHT_WALL));
   assert.equal(over.tick, TICKS_UNTIL_RIGHT_WALL);
-  assert.deepEqual(describeView(over), { scoreText: 'Score: 0', statusText: 'Game over' });
+  assert.deepEqual(describeView(over), { scoreText: 'Score: 0', bestText: 'Max Score: 0', statusText: 'Game over' });
 });
