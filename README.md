@@ -66,6 +66,6 @@ Ordering: `seq` is 1, 2, ... in the order Jev was asked, but `decision` events a
 
 Notes:
 
-- Use `TICK_MS=500` or more for agent play. Measured Jev latency (median about 165 to 168 ms, p95 200 to 272 ms, maximum 490 to 551 ms) exceeds the default 150 ms tick, so at the default most answers arrive after the next tick and count as `late`.
+- The default tick is 500 ms, chosen so that a Jev answer (about 150 to 300 ms) arrives before the next tick; with a shorter `TICK_MS` more answers count as `late`.
 - While a run is active, the keyboard and `POST /api/direction` still steer the same game, and `POST /api/game` restarts it.
 - Starting a run restarts the current game, also one being played by hand.

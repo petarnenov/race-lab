@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 
 import { readConfig } from '../src/config.js';
 
-test('TICK_MS sets the tick interval and its absence gives 150 ms', () => {
+test('TICK_MS sets the tick interval and its absence gives 500 ms', () => {
   const cases = [
-    { env: {}, tickMs: 150 },
-    { env: { TICK_MS: '' }, tickMs: 150 },
+    { env: {}, tickMs: 500 },
+    { env: { TICK_MS: '' }, tickMs: 500 },
     { env: { TICK_MS: '40' }, tickMs: 40 },
     { env: { TICK_MS: '1' }, tickMs: 1 },
     { env: { TICK_MS: '2500' }, tickMs: 2500 },

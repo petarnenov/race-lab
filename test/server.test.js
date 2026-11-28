@@ -52,7 +52,7 @@ test('main schedules the tick with TICK_MS from the environment and logs the int
   }
 });
 
-test('main without TICK_MS schedules the tick every 150 ms', TEST_OPTIONS, async () => {
+test('main without TICK_MS schedules the tick every 500 ms', TEST_OPTIONS, async () => {
   const clock = manualClock();
   const log = recordingLog();
 
@@ -61,8 +61,8 @@ test('main without TICK_MS schedules the tick every 150 ms', TEST_OPTIONS, async
   try {
     assert.equal(result.ok, true);
     assert.equal(clock.intervals.length, 1);
-    assert.equal(clock.intervals[0].ms, 150);
-    assert.deepEqual(log.lines, [`race-lab listening on http://${HOST}:${result.port} (tick 150 ms)`]);
+    assert.equal(clock.intervals[0].ms, 500);
+    assert.deepEqual(log.lines, [`race-lab listening on http://${HOST}:${result.port} (tick 500 ms)`]);
   } finally {
     await result.app?.close();
   }

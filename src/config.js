@@ -1,4 +1,4 @@
-const DEFAULT_TICK_MS = 150;
+const DEFAULT_TICK_MS = 500;
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65535;
 
