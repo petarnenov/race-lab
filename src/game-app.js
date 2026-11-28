@@ -1,6 +1,12 @@
 import http from 'node:http';
-import { createGame, restartGame, startGame, tick } from './game.js';
+import { changeDirection as changeGameDirection, createGame, restartGame, startGame, tick } from './game.js';
 import { createEventStream } from './event-stream.js';
+import { readDirection, readJsonBody } from './request-body.js';
+
+const BODY_LIMIT_BYTES = 1024;
+
+const BODY_FAILURE_STATUS = Object.freeze({ 'invalid-body': 400, 'body-too-large': 413 });
+const DIRECTION_FAILURE_STATUS = Object.freeze({ 'invalid-direction': 400, 'not-running': 409 });
 
 function sendJson(response, status, body) {
   const text = JSON.stringify(body);
@@ -9,6 +15,10 @@ function sendJson(response, status, body) {
     'Content-Length': Buffer.byteLength(text),
   });
   response.end(text);
+}
+
+function isWritable(response) {
+  return !response.destroyed && !response.writableEnded;
 }
 
 function pathOf(url) {
@@ -27,12 +37,38 @@ export function createGameApp({ tickMs, random, clock }) {
     }
   }
 
+  async function handleDirectionRequest(request, response) {
+    const body = await readJsonBody(request, { limitBytes: BODY_LIMIT_BYTES });
+    if (!isWritable(response)) {
+      return;
+    }
+    if (!body.ok) {
+      sendJson(response, BODY_FAILURE_STATUS[body.reason], { error: body.reason });
+      return;
+    }
+    const requested = readDirection(body.value);
+    if (!requested.ok) {
+      sendJson(response, BODY_FAILURE_STATUS[requested.reason], { error: requested.reason });
+      return;
+    }
+    const result = changeDirection(requested.direction);
+    if (result.ok) {
+      sendJson(response, 200, result.state);
+    } else {
+      sendJson(response, DIRECTION_FAILURE_STATUS[result.reason], { error: result.reason });
+    }
+  }
+
   function handleRequest(request, response) {
     const path = pathOf(request.url);
     if (request.method === 'GET' && path === '/api/state') {
       sendJson(response, 200, state);
     } else if (request.method === 'GET' && path === '/api/events') {
       stream.add(response, state);
+    } else if (request.method === 'POST' && path === '/api/game') {
+      sendJson(response, 200, startNewGame());
+    } else if (request.method === 'POST' && path === '/api/direction') {
+      handleDirectionRequest(request, response);
     } else {
       sendJson(response, 404, { error: 'not-found' });
     }
@@ -47,6 +83,14 @@ export function createGameApp({ tickMs, random, clock }) {
     return state;
   }
 
+  function changeDirection(direction) {
+    const result = changeGameDirection(state, direction);
+    if (result.ok) {
+      state = result.state;
+    }
+    return result;
+  }
+
   function close() {
     clock.clearInterval(intervalHandle);
     stream.endAll();
@@ -59,6 +103,7 @@ export function createGameApp({ tickMs, random, clock }) {
     server,
     getState: () => state,
     startNewGame,
+    changeDirection,
     streamClientCount: () => stream.size(),
     close,
   };
