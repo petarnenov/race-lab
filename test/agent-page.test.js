@@ -471,6 +471,140 @@ test('main.js: snake and mouse frames still draw the status and score, and Start
   assert.deepEqual(calls.map((call) => call.path), ['/api/game']);
 });
 
+// ================================================================ B3: Stop agent button
+
+const STOPPED_BODY = { run: 1, status: 'stopped' };
+const RAW_STOP_TEXT = 'Error: EACCES /var/secret/stop-detail';
+
+function stopButtonOf(main) {
+  const button = main.page.element('stop-agent');
+  return { button, click: () => button.listeners.get('click')() };
+}
+
+test('B3 AC1: index.html has the Stop agent button right after the Start agent button', async () => {
+  const html = await publicText('index.html');
+
+  assert.match(html, /<button id="agent"[^>]*>Start agent<\/button>\s*<button id="stop-agent"[^>]*>Stop agent<\/button>/);
+});
+
+test('B3 AC1: the Stop agent button is disabled at first, enabled by a started event and disabled by the ended event', async () => {
+  const main = await loadMain(recordingFetch(() => jsonAnswer(200, {})).fetch);
+  const { button } = stopButtonOf(main);
+  assert.equal(button.disabled, true);
+
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+  assert.equal(button.disabled, false);
+  assert.equal(main.agentButton.disabled, true);
+
+  main.frame('agent', { run: 1, status: 'ended', ok: true });
+  assert.equal(button.disabled, true);
+  assert.equal(main.agentButton.disabled, false);
+});
+
+test('B3 AC1: a click on a disabled Stop agent button sends nothing', async () => {
+  const { fetch, calls } = recordingFetch(() => jsonAnswer(200, STOPPED_BODY));
+  const main = await loadMain(fetch);
+
+  await stopButtonOf(main).click();
+
+  assert.deepEqual(calls, []);
+});
+
+test('B3 AC2: a click posts /api/agent/stop and after the answer and the ended event Start agent is enabled again', async () => {
+  const { fetch, calls } = recordingFetch(() => jsonAnswer(200, STOPPED_BODY));
+  const main = await loadMain(fetch);
+  const { button, click } = stopButtonOf(main);
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+  main.notice.textContent = 'old notice';
+
+  await click();
+  main.frame('agent', { run: 1, status: 'ended', ok: false, reason: 'stopped-by-user' });
+
+  assert.deepEqual(calls, [{ path: '/api/agent/stop', init: { method: 'POST' } }]);
+  assert.equal(main.notice.textContent, '');
+  assert.equal(button.disabled, true);
+  assert.equal(main.agentButton.disabled, false);
+});
+
+test('B3 AC2: the Stop agent button is disabled while the stop request is pending and a second click sends nothing', async () => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { fetch, calls } = recordingFetch(() => held);
+  const main = await loadMain(fetch);
+  const { button, click } = stopButtonOf(main);
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+
+  const firstClick = click();
+  assert.equal(button.disabled, true);
+  await click();
+  assert.equal(calls.length, 1);
+
+  release(jsonAnswer(200, STOPPED_BODY));
+  await firstClick;
+  assert.equal(button.disabled, false);
+});
+
+test('B3 AC4: the decision lines stay in the window after the stop', async () => {
+  const main = await loadMain(recordingFetch(() => jsonAnswer(200, STOPPED_BODY)).fetch);
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+  main.frame('decision', decision(1, 1, 10));
+  main.frame('decision', decision(1, 2, 20));
+  const before = main.listTexts();
+
+  await stopButtonOf(main).click();
+  main.frame('agent', { run: 1, status: 'ended', ok: false, reason: 'stopped-by-user' });
+
+  assert.equal(before.length >= 2, true);
+  assert.deepEqual(main.listTexts(), before);
+});
+
+test('B3 AC2: a 409 agent-not-running shows the fixed notice and frees Start agent without an ended event', async () => {
+  const main = await loadMain(recordingFetch(() => jsonAnswer(409, { error: 'agent-not-running' })).fetch);
+  const { button, click } = stopButtonOf(main);
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+
+  await click();
+
+  assert.equal(main.notice.textContent, 'No agent run is active');
+  assert.equal(button.disabled, true);
+  assert.equal(main.agentButton.disabled, false);
+});
+
+test('B3 C1: a 500 with a raw text shows only the generic notice and keeps the run active', async () => {
+  const main = await loadMain(
+    recordingFetch(() => ({
+      status: 500,
+      json: async () => {
+        throw new SyntaxError(RAW_STOP_TEXT);
+      },
+    })).fetch,
+  );
+  const { button, click } = stopButtonOf(main);
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+
+  await click();
+
+  assert.equal(main.notice.textContent, GENERIC_TEXT);
+  assert.ok(!main.notice.textContent.includes('EACCES'));
+  assert.equal(button.disabled, false);
+  assert.equal(main.agentButton.disabled, true);
+});
+
+test('B3 C1: a thrown fetch shows the unreachable notice without the raw error', async () => {
+  const main = await loadMain(
+    recordingFetch(() => {
+      throw new TypeError(RAW_STOP_TEXT);
+    }).fetch,
+  );
+  main.frame('agent', { run: 1, status: 'started', lives: 2 });
+
+  await stopButtonOf(main).click();
+
+  assert.equal(main.notice.textContent, UNREACHABLE_TEXT);
+});
+
 // ================================================================ seam: real app, real runner, real frames
 
 function parseFrame(block) {

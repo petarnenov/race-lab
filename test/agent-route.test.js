@@ -674,3 +674,307 @@ test('AC6: main wires the agent route, so a POST over the bound port streams dec
     assert.ok(!/authorization|bearer/i.test(text));
   }
 });
+
+// ================================================================ B3: POST /api/agent/stop
+
+const STOP_PATH = '/api/agent/stop';
+const SUMMARY_KEYS = ['applied', 'best', 'decisions', 'failures', 'ok', 'reason', 'run', 'scores', 'status', 'total'];
+const STOP_RAW_MARKER = '/var/secret/RAW-STOP-DETAIL-77c1 EACCES';
+
+// Records the game requests the agent sends to the app under test (the tests use other paths for flushing).
+function recordGameRequests(server) {
+  const seen = [];
+  server.app.server.on('request', (request) => {
+    if (['/api/game', '/api/direction'].includes(request.url)) seen.push(`${request.method} ${request.url}`);
+  });
+  return seen;
+}
+
+// Round trips through the server so that pending agent work has run.
+async function settleServer(server) {
+  for (let round = 0; round < 5; round += 1) await server.post('/api/state', 'GET');
+}
+
+async function startHeldRun(t, options = {}) {
+  const jev = await startFakeJev(t, holdAnswer);
+  const server = await startApp(t, { jev, ...options });
+  const events = await server.connect();
+  const gameRequests = recordGameRequests(server);
+  await server.post('/api/agent');
+  await jev.waitForRequests(1);
+  return { jev, server, events, gameRequests };
+}
+
+// A bare game app around a hand-made runner, with its own log and event stream.
+async function startAppWithRunner(t, runner) {
+  const logs = [];
+  const app = createGameApp({ tickMs: 150, random: () => 0, clock: manualClock(), log: (line) => logs.push(line), agent: runner });
+  await listen(app.server);
+  t.after(async () => {
+    const closing = app.close();
+    app.server.closeAllConnections();
+    await closing;
+  });
+  return { app, logs, url: `http://${HOST}:${app.server.address().port}` };
+}
+
+test('B3 AC2: stopping a run answers 200 with run and status, ends it as stopped-by-user and a new run starts', TEST_OPTIONS, async (t) => {
+  const { server, events } = await startHeldRun(t);
+
+  const response = await server.post(STOP_PATH);
+  await events.until(() => events.ended() !== undefined);
+  const next = await server.post('/api/agent');
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.json, { run: 1, status: 'stopped' });
+  assert.deepEqual(Object.keys(events.ended()).sort(), SUMMARY_KEYS);
+  assert.equal(events.ended().ok, false);
+  assert.equal(events.ended().reason, 'stopped-by-user');
+  assert.equal(events.ended().run, 1);
+  assert.equal(events.named('agent').filter((data) => data.status === 'ended').length, 1);
+  assert.equal(next.status, 202);
+  assert.deepEqual(next.json, { run: 2, status: 'started', lives: 10 });
+});
+
+test('B3 G1-c2: the 200 arrives while the Jev request is still held', TEST_OPTIONS, async (t) => {
+  const { jev, server } = await startHeldRun(t);
+
+  const response = await server.post(STOP_PATH);
+
+  assert.equal(response.status, 200);
+  assert.equal(jev.requests.length, 1);
+  assert.equal(jev.requests[0].response.writableEnded, false);
+});
+
+const MAX_TICKS_TO_GAME_OVER = 100;
+
+// Ticks the manual clock until the unsteered snake hits the wall; a run that still played would ask for a new game then.
+async function tickUntilGameOver(server) {
+  for (let ticks = 0; server.app.getState().status !== 'over'; ticks += 1) {
+    assert.ok(ticks < MAX_TICKS_TO_GAME_OVER, 'the game never ended');
+    server.clock.tick();
+    await settleServer(server);
+  }
+}
+
+test('B3 G1-c1: a stop that is honoured sends no Jev request, no game restart after a game over and no direction, and a released answer is not applied', TEST_OPTIONS, async (t) => {
+  const { jev, server, events, gameRequests } = await startHeldRun(t);
+  await server.post(STOP_PATH);
+  const gameRequestsAtStop = [...gameRequests];
+
+  await tickUntilGameOver(server);
+  await settleServer(server);
+  jev.release(0, choiceBody('up'));
+  await settleServer(server);
+  server.clock.tick();
+  await settleServer(server);
+
+  assert.equal(server.app.getState().status, 'over');
+  assert.equal(jev.requests.length, 1);
+  assert.deepEqual(gameRequests, gameRequestsAtStop);
+  assert.ok(!gameRequests.some((line) => line.includes('/api/direction')));
+  assert.deepEqual(events.named('decision').filter((decision) => decision.outcome === 'applied'), []);
+});
+
+test('B3 AC4: a stop in the middle of a life does not restart the game and the tick keeps advancing', TEST_OPTIONS, async (t) => {
+  const { server, events } = await startHeldRun(t);
+  server.clock.tick();
+  server.clock.tick();
+  const tickBefore = server.app.getState().tick;
+  const framesBefore = events.frames.length;
+
+  await server.post(STOP_PATH);
+  server.clock.tick();
+  server.clock.tick();
+  await events.until(() => events.frames.filter((frame) => frame.event === 'snake').some((frame) => frame.data.tick >= tickBefore + 2));
+
+  const snakeTicksAfter = events.frames
+    .slice(framesBefore)
+    .filter((frame) => frame.event === 'snake')
+    .map((frame) => frame.data.tick);
+  assert.ok(tickBefore > 0);
+  assert.ok(snakeTicksAfter.length >= 2);
+  assert.ok(snakeTicksAfter.every((tick) => tick > 0), `ticks after the stop ${snakeTicksAfter}`);
+  assert.equal(server.app.getState().status, 'running');
+});
+
+test('B3 AC3: a stop with no run answers 409 agent-not-running and sends no event', TEST_OPTIONS, async (t) => {
+  const jev = await startFakeJev(t);
+  const server = await startApp(t, { jev });
+  const events = await server.connect();
+
+  const response = await server.post(STOP_PATH);
+  await server.flushEvents(events);
+
+  assert.equal(response.status, 409);
+  assert.deepEqual(response.json, { error: 'agent-not-running' });
+  assert.deepEqual(agentEvents(events), []);
+  assert.equal(jev.requests.length, 0);
+});
+
+test('B3 AC3: a second stop after a finished stop answers 409 and sends no second end event', TEST_OPTIONS, async (t) => {
+  const { server, events } = await startHeldRun(t);
+  await server.post(STOP_PATH);
+
+  const second = await server.post(STOP_PATH);
+  await server.flushEvents(events);
+
+  assert.equal(second.status, 409);
+  assert.deepEqual(second.json, { error: 'agent-not-running' });
+  assert.equal(agentEvents(events).filter((data) => data.status === 'ended').length, 1);
+});
+
+for (const method of ['GET', 'PUT', 'DELETE']) {
+  test(`B3 AC3: ${method} /api/agent/stop answers 404 not-found and stops nothing`, TEST_OPTIONS, async (t) => {
+    const { server, events } = await startHeldRun(t);
+
+    const response = await server.post(STOP_PATH, method);
+    await server.flushEvents(events);
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(response.json, NOT_FOUND);
+    assert.equal(events.ended(), undefined);
+  });
+}
+
+test('B3 AC3: without the agent option POST /api/agent/stop answers 404 not-found', TEST_OPTIONS, async (t) => {
+  const jev = await startFakeJev(t);
+  const server = await startApp(t, { jev, withAgent: false });
+
+  const response = await server.post(STOP_PATH);
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(response.json, NOT_FOUND);
+});
+
+test('B3 C1: a stop that fails with a raw error text answers a fixed 500 internal-error and logs only a fixed line', TEST_OPTIONS, async (t) => {
+  const failingRunner = {
+    start: () => ({ ok: true, run: 1, lives: 1 }),
+    stop: async () => {
+      throw new Error(STOP_RAW_MARKER);
+    },
+    settled: async () => {},
+  };
+  const { logs, url } = await startAppWithRunner(t, failingRunner);
+  const events = await collectEvents(t, url);
+
+  const response = await fetch(`${url}${STOP_PATH}`, { method: 'POST' });
+  const text = await response.text();
+  await (await fetch(`${url}/api/state`)).text();
+
+  assert.equal(response.status, 500);
+  assert.deepEqual(JSON.parse(text), { error: 'internal-error' });
+  assert.ok(!text.includes(STOP_RAW_MARKER));
+  assert.ok(!events.raw().includes(STOP_RAW_MARKER));
+  assert.ok(logs.includes('agent stop failed'));
+  assert.ok(logs.every((line) => !line.includes(STOP_RAW_MARKER)));
+});
+
+for (const [label, settle] of [
+  ['succeeds', (release) => release({ ok: true, run: 1 })],
+  ['fails with a raw error text', (release, fail) => fail(new Error(STOP_RAW_MARKER))],
+]) {
+  test(`B3 C1: a client that is gone before a stop that ${label} does not break the server`, TEST_OPTIONS, async (t) => {
+    let settleStop = () => {};
+    const stopStarted = createWaiters();
+    let started = false;
+    const slowRunner = {
+      start: () => ({ ok: true, run: 1, lives: 1 }),
+      stop: () => {
+        started = true;
+        stopStarted.notify();
+        return new Promise((resolve, reject) => {
+          settleStop = () => settle(resolve, reject);
+        });
+      },
+      settled: async () => {},
+    };
+    const { app, logs, url } = await startAppWithRunner(t, slowRunner);
+    const request = http.request(`${url}${STOP_PATH}`, { method: 'POST' });
+    request.on('error', () => {});
+    request.end();
+    await stopStarted.until(() => started);
+    request.destroy();
+    await new Promise((resolve) => {
+      const poll = () => app.server.getConnections((error, count) => (count === 0 ? resolve() : setImmediate(poll)));
+      poll();
+    });
+
+    settleStop();
+    const state = await fetch(`${url}/api/state`);
+
+    assert.equal(state.status, 200);
+    assert.ok(logs.every((line) => !line.includes(STOP_RAW_MARKER)));
+  });
+}
+
+// ---------------------------------------------------------------- B3: runner unit
+
+const EMPTY_SUMMARY = { scores: [], best: 0, total: 0, decisions: 0, applied: 0, failures: 0 };
+
+// A runner whose playRun ends with stopped-by-user when its signal aborts; `log` records the order of events.
+function createSignalRunner() {
+  const log = [];
+  const runner = createAgentRunner({
+    env: { [KEY_VARIABLE]: FAKE_KEY, LIVES: '1' },
+    gameUrl: () => 'http://127.0.0.1:1',
+    broadcastEvent: (name, data) => log.push(`${name}:${data.status}`),
+    playRun: ({ signal }) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => resolve({ ok: false, reason: 'stopped-by-user', summary: EMPTY_SUMMARY }));
+      }),
+    createJevClient: () => ({}),
+  });
+  return { runner, log };
+}
+
+test('B3 AC3: runner.stop() with no run answers agent-not-running and broadcasts nothing', TEST_OPTIONS, async () => {
+  const { runner, log } = createSignalRunner();
+
+  assert.deepEqual(await runner.stop(), { ok: false, reason: 'agent-not-running' });
+  assert.deepEqual(log, []);
+});
+
+test('B3 AC2: runner.stop() broadcasts the end event before it resolves and frees the runner', TEST_OPTIONS, async () => {
+  const { runner, log } = createSignalRunner();
+  runner.start();
+
+  const stopped = await runner.stop();
+  log.push('stop-resolved');
+
+  assert.deepEqual(stopped, { ok: true, run: 1 });
+  assert.deepEqual(log, ['agent:started', 'agent:ended', 'stop-resolved']);
+  assert.deepEqual(await runner.stop(), { ok: false, reason: 'agent-not-running' });
+  assert.deepEqual(runner.start(), { ok: true, run: 2, lives: 1 });
+});
+
+test('B3 AC2: two stops in the same tick both answer ok for the same run and one end event is broadcast', TEST_OPTIONS, async () => {
+  const { runner, log } = createSignalRunner();
+  runner.start();
+
+  const answers = await Promise.all([runner.stop(), runner.stop()]);
+
+  assert.deepEqual(answers, [
+    { ok: true, run: 1 },
+    { ok: true, run: 1 },
+  ]);
+  assert.deepEqual(log, ['agent:started', 'agent:ended']);
+});
+
+test('B3 AC2: runner.settled() resolves at once without a run and waits for the end of the active run', TEST_OPTIONS, async () => {
+  const { runner, log } = createSignalRunner();
+  await runner.settled();
+  runner.start();
+  let settled = false;
+  const waiting = runner.settled().then(() => {
+    settled = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false);
+
+  await runner.stop();
+  await waiting;
+
+  assert.equal(settled, true);
+  assert.ok(log.includes('agent:ended'));
+});

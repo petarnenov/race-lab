@@ -1744,3 +1744,203 @@ test('AC4: the player skips decision and agent events interleaved in its stream 
   assert.deepEqual(game.directions(), ['up']);
   assertCounts(result.summary, { applied: 1 });
 });
+
+// ================================================================ stop by signal (B3)
+
+async function playUntilSecondLifeAsks(t, { lives = 3, onDecision } = {}) {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const stop = new AbortController();
+  const run = playRun({ gameUrl: game.url, lives, jev, onDecision, signal: stop.signal });
+  await jev.waitForCalls(1);
+  jev.release(0, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(overText(1, 3));
+  await jev.waitForCalls(2);
+  return { game, jev, stop, run };
+}
+
+test('B3 AC2: an abort in the middle of a run ends it with stopped-by-user and the summary of the finished lives', TEST_OPTIONS, async (t) => {
+  const { stop, run } = await playUntilSecondLifeAsks(t);
+
+  stop.abort();
+  const result = await run;
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'stopped-by-user');
+  assert.deepEqual(result.summary.scores, [3]);
+  assert.equal(result.summary.best, 3);
+  assert.equal(result.summary.total, 3);
+  assertCounts(result.summary, { applied: 1, late: 1 });
+});
+
+test('B3 AC2: a signal that is already aborted ends the run at once without any request', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const fetchCalls = [];
+  const fetch = (...args) => {
+    fetchCalls.push(args);
+    return globalThis.fetch(...args);
+  };
+
+  const result = await playRun({ gameUrl: game.url, lives: 2, jev, fetch, signal: AbortSignal.abort() });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'stopped-by-user');
+  assertNoLives(result.summary);
+  assertCounts(result.summary, {});
+  assert.deepEqual(fetchCalls, []);
+  assert.deepEqual(game.entries, []);
+  assert.deepEqual(jev.calls, []);
+});
+
+test('B3 AC2: an abort after the run settled changes nothing', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const stop = new AbortController();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, signal: stop.signal });
+  await jev.waitForCalls(1);
+  jev.release(0, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(overText(1, 2));
+  const result = await run;
+  const requestsAtEnd = game.entries.length;
+
+  stop.abort();
+
+  assert.equal(result.ok, true);
+  assert.equal(result.reason, undefined);
+  assert.deepEqual(result.summary.scores, [2]);
+  assert.equal(game.entries.length, requestsAtEnd);
+  assert.deepEqual(await run, result);
+});
+
+test('B3 AC2: a run with a signal that is never aborted behaves like a run without one', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, signal: new AbortController().signal });
+
+  await jev.waitForCalls(1);
+  jev.release(0, ok('left'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(overText(1, 4));
+  const result = await run;
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(game.directions(), ['left']);
+  assert.deepEqual(result.summary.scores, [4]);
+  assertCounts(result.summary, { applied: 1 });
+});
+
+test('B3 AC2: a Jev call answered after the abort is not applied and was counted late at the abort', TEST_OPTIONS, async (t) => {
+  const { decisions, onDecision } = recordDecisions();
+  const { game, jev, stop, run } = await playUntilSecondLifeAsks(t, { onDecision });
+  const directionsAtStop = game.directions();
+
+  stop.abort();
+  const result = await run;
+  jev.release(1, ok('down'));
+  await game.write(tickText(2)).catch(() => {});
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(directionsAtStop, ['up']);
+  assert.deepEqual(game.directions(), ['up']);
+  assert.equal(game.count('POST /api/direction'), 1);
+  assertCounts(result.summary, { applied: 1, late: 1 });
+  assert.deepEqual(decisions.map((decision) => decision.outcome), ['applied', 'late']);
+});
+
+const settleAfterAbort = async () => {
+  for (let round = 0; round < 5; round += 1) await new Promise((resolve) => setImmediate(resolve));
+};
+const gameAndDirectionPosts = (game) => [game.count('POST /api/game'), game.count('POST /api/direction')];
+
+test('B3 AC2: an abort while the event stream request is pending ends the run as stopped-by-user and the later failure changes nothing', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t, { events: ({ fake, response }) => fake.held.push(response) });
+  const jev = createFakeJev();
+  const stop = new AbortController();
+  const run = playRun({ gameUrl: game.url, lives: 2, jev, signal: stop.signal });
+  await game.until(() => game.count('GET /api/events') === 1);
+
+  stop.abort();
+  const result = await run;
+  await settleAfterAbort();
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'stopped-by-user');
+  assertNoLives(result.summary);
+  assert.deepEqual(gameAndDirectionPosts(game), [0, 0]);
+  assert.deepEqual(jev.calls, []);
+  assert.deepEqual(await run, result);
+});
+
+test('B3 AC2: an abort during the new-game request between lives ends the run as stopped-by-user and posts nothing more', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t, {
+    game: ({ fake, response }) => {
+      if (fake.count('POST /api/game') === 1) {
+        fake.write(tickText(0));
+        sendJson(response, 200);
+      } else {
+        fake.held.push(response);
+      }
+    },
+  });
+  const jev = createFakeJev();
+  const stop = new AbortController();
+  const run = playRun({ gameUrl: game.url, lives: 3, jev, signal: stop.signal });
+  await jev.waitForCalls(1);
+  jev.release(0, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(overText(1, 3));
+  await game.until(() => game.count('POST /api/game') === 2);
+  const postsAtAbort = gameAndDirectionPosts(game);
+
+  stop.abort();
+  const result = await run;
+  sendJson(game.held[0], 200);
+  await game.write(tickText(0)).catch(() => {});
+  await settleAfterAbort();
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'stopped-by-user');
+  assert.deepEqual(result.summary.scores, [3]);
+  assert.deepEqual(gameAndDirectionPosts(game), postsAtAbort);
+  assert.equal(jev.calls.length, 1);
+});
+
+test('B3 AC2: an abort while an answer is queued but not yet posted ends the run as stopped-by-user and never posts that answer', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t, { direction: ({ fake, response }) => fake.held.push(response) });
+  const jev = createFakeJev();
+  const stop = new AbortController();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, signal: stop.signal });
+  await jev.waitForCalls(1);
+  jev.release(0, ok('left'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(tickText(1));
+  await jev.waitForCalls(2);
+  jev.release(1, ok('up'));
+  await settleAfterAbort();
+  const postsAtAbort = gameAndDirectionPosts(game);
+
+  stop.abort();
+  const result = await run;
+  sendJson(game.held[0], 200);
+  await settleAfterAbort();
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'stopped-by-user');
+  assert.deepEqual(postsAtAbort, [1, 1]);
+  assert.deepEqual(gameAndDirectionPosts(game), postsAtAbort);
+  assert.deepEqual(game.directions(), ['left']);
+});
+
+test('B3 AC2: no Jev call is made for a frame that arrives after the abort', TEST_OPTIONS, async (t) => {
+  const { game, jev, stop, run } = await playUntilSecondLifeAsks(t);
+
+  stop.abort();
+  await run;
+  await game.write(tickText(1)).catch(() => {});
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(jev.calls.length, 2);
+});

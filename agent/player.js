@@ -118,6 +118,7 @@ function createRun({
   fetch = globalThis.fetch,
   onDecision = () => {},
   now = () => performance.now(),
+  signal,
 }) {
   const tally = createTally();
   const controller = new AbortController();
@@ -185,11 +186,16 @@ function createRun({
 
   function settle(result) {
     if (closed) return;
+    signal?.removeEventListener('abort', stopByUser);
     closeRun();
     settleOutcome({ ...result, summary: tally.summary() });
   }
 
   const fail = (reason) => settle({ ok: false, reason });
+
+  function stopByUser() {
+    fail('stopped-by-user');
+  }
 
   function runTask(task) {
     task().catch((error) => fail(reasonOf(error)));
@@ -346,6 +352,11 @@ function createRun({
   }
 
   function play() {
+    if (signal?.aborted) {
+      stopByUser();
+      return outcome;
+    }
+    signal?.addEventListener('abort', stopByUser, { once: true });
     runTask(async () => {
       const body = await openEventStream();
       requestNewGame();
