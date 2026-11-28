@@ -7,6 +7,7 @@ const ASSET_TABLE = new Map([
   ['/style.css', { file: 'style.css', contentType: 'text/css; charset=utf-8' }],
   ['/main.js', { file: 'main.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/snake-view.js', { file: 'snake-view.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/agent-view.js', { file: 'agent-view.js', contentType: 'text/javascript; charset=utf-8' }],
 ]);
 
 const INTERNAL_ERROR_TEXT = JSON.stringify({ error: 'internal' });

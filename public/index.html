@@ -14,9 +14,15 @@
       <span id="score">Score: 0</span>
       <span id="status">Connecting…</span>
     </div>
-    <canvas id="board" width="400" height="400"></canvas>
+    <div class="stage">
+      <canvas id="board" width="400" height="400"></canvas>
+      <div class="window"><ol id="decisions"></ol></div>
+    </div>
     <p id="notice" role="status"></p>
-    <button id="start" type="button">Start / Restart</button>
+    <div class="controls">
+      <button id="start" type="button">Start / Restart</button>
+      <button id="agent" type="button">Start agent</button>
+    </div>
   </main>
   <script type="module" src="/main.js"></script>
 </body>
