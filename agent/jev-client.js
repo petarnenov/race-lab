@@ -10,11 +10,13 @@ const MAX_TIMEOUT_MS = 2147483647;
 
 const INSTRUCTIONS =
   "Choose the snake's next move. The objective is to eat the mouse as often as possible " +
-  'without losing the life: move the head toward the mouse and never move into a wall or ' +
-  "into the snake's own body. The moves field of the state gives the result of each " +
-  'direction: free is safe, wall and body end the life, reverse is ignored. Choose a free ' +
-  'direction that brings the head closer to the mouse; if no free direction does, choose ' +
-  'any free direction.';
+  'without losing the life. mouseFromHead gives where the mouse is from the head: dx is ' +
+  'the columns to the right (negative means left) and dy the rows down (negative means up). ' +
+  'The moves field gives each direction: result free is safe, wall and body end the life, ' +
+  'reverse is ignored; distanceToMouse is the distance from the new head to the mouse and ' +
+  'closer is true when the move brings the head closer to the mouse. Choose the move with ' +
+  'result free and closer true that has the smallest distanceToMouse. If no free move is ' +
+  'closer, choose the free move with the smallest distanceToMouse. Never choose wall or body.';
 const CRITERIA = Object.freeze({
   up: 'Move the snake one cell up: y decreases, x stays the same.',
   down: 'Move the snake one cell down: y increases, x stays the same.',
