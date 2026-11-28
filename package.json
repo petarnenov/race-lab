@@ -6,6 +6,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "agent": "node agent/player.js",
     "test": "node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-lines=85"
   }
