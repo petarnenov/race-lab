@@ -1511,3 +1511,236 @@ test('C2: an invalid configuration reads no key', TEST_OPTIONS, async (t) => {
 
   assert.equal(record.gets.includes(KEY_VARIABLE), false);
 });
+
+// ================================================================ onDecision observer (B1)
+
+function recordDecisions() {
+  const decisions = [];
+  return { decisions, onDecision: (decision) => decisions.push(decision) };
+}
+
+function steppedClock(start = 1000) {
+  const clock = { time: start, now: () => clock.time };
+  return clock;
+}
+
+function decisionOf(overrides) {
+  return {
+    seq: 1,
+    life: 1,
+    tick: 0,
+    direction: null,
+    confidence: null,
+    latencyMs: null,
+    outcome: 'applied',
+    ...overrides,
+  };
+}
+
+test('AC2: onDecision reports seq, life, tick, direction, confidence, rounded latency and outcome with an injected clock', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const clock = steppedClock(1000);
+  const { decisions, onDecision } = recordDecisions();
+  const run = playRun({ gameUrl: game.url, lives: 2, jev, onDecision, now: clock.now });
+
+  await jev.waitForCalls(1);
+  clock.time = 1042.6;
+  jev.release(0, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(tickText(1));
+  await jev.waitForCalls(2);
+  clock.time = 1050;
+  jev.release(1, ok('down'));
+  await game.until(() => game.directions().length === 2);
+  await game.write(overText(2, 1));
+  await jev.waitForCalls(3);
+  clock.time = 1100.5;
+  jev.release(2, failed('timeout'));
+  await game.write(overText(1, 2));
+  const result = await run;
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(decisions, [
+    decisionOf({ seq: 1, life: 1, tick: 0, direction: 'up', confidence: 0.5, latencyMs: 43, outcome: 'applied' }),
+    decisionOf({ seq: 2, life: 1, tick: 1, direction: 'down', confidence: 0.5, latencyMs: 7, outcome: 'applied' }),
+    decisionOf({ seq: 3, life: 2, tick: 0, direction: null, confidence: null, latencyMs: 51, outcome: 'timeout' }),
+  ]);
+  assertCounts(result.summary, { applied: 2, timeout: 1 });
+});
+
+for (const reason of CLIENT_REASONS) {
+  test(`AC2: a ${reason} answer is reported with the reason, no direction or confidence and a whole latency`, TEST_OPTIONS, async (t) => {
+    const game = await startManualGame(t);
+    const jev = createFakeJev();
+    const clock = steppedClock(500);
+    const { decisions, onDecision } = recordDecisions();
+    const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision, now: clock.now });
+
+    await jev.waitForCalls(1);
+    clock.time = 520.4;
+    jev.release(0, failed(reason));
+    await game.write(overText(1, 0));
+    await run;
+
+    assert.deepEqual(decisions, [decisionOf({ latencyMs: 20, outcome: reason })]);
+  });
+}
+
+test('AC2: an answer that comes after a newer frame is late and keeps its direction, confidence and latency', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const clock = steppedClock(2000);
+  const { decisions, onDecision } = recordDecisions();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision, now: clock.now });
+
+  await jev.waitForCalls(1);
+  await game.write(tickText(1));
+  await jev.waitForCalls(2);
+  clock.time = 2300;
+  jev.release(0, { ...ok('left'), confidence: 0.25 });
+  await game.write(overText(2, 0));
+  await run;
+
+  assert.deepEqual(decisions.slice(0, 1), [
+    decisionOf({ seq: 1, tick: 0, direction: 'left', confidence: 0.25, latencyMs: 300, outcome: 'late' }),
+  ]);
+});
+
+test('AC2: a late decision closed by the end of its life before Jev answered has no direction, confidence or latency', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const { decisions, onDecision } = recordDecisions();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision, now: steppedClock().now });
+
+  await jev.waitForCalls(1);
+  await game.write(overText(1, 0));
+  const result = await run;
+
+  assert.deepEqual(decisions, [decisionOf({ outcome: 'late' })]);
+  assertCounts(result.summary, { late: 1 });
+});
+
+test('AC2: an answer queued behind a direction POST and closed by the end of the run is late but keeps its direction, confidence and latency', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t, { direction: ({ fake, response }) => fake.held.push(response) });
+  const jev = createFakeJev();
+  const clock = steppedClock(100);
+  const { decisions, onDecision } = recordDecisions();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision, now: clock.now });
+
+  await jev.waitForCalls(1);
+  jev.release(0, ok('left'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(tickText(1));
+  await jev.waitForCalls(2);
+  clock.time = 133;
+  jev.release(1, ok('up'));
+  await game.write(overText(2, 4));
+  await run;
+
+  assert.deepEqual(decisions, [
+    decisionOf({ seq: 1, direction: 'left', confidence: 0.5, latencyMs: 0, outcome: 'applied' }),
+    decisionOf({ seq: 2, tick: 1, direction: 'up', confidence: 0.5, latencyMs: 33, outcome: 'late' }),
+  ]);
+});
+
+test('AC2: seq follows the order Jev was asked while decisions are reported in the order they settle', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const { decisions, onDecision } = recordDecisions();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision });
+
+  await jev.waitForCalls(1);
+  await game.write(tickText(1));
+  await jev.waitForCalls(2);
+  jev.release(1, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  jev.release(0, ok('left'));
+  await game.write(overText(2, 0));
+  await run;
+
+  assert.deepEqual(
+    decisions.map(({ seq, tick, outcome }) => ({ seq, tick, outcome })),
+    [
+      { seq: 2, tick: 1, outcome: 'applied' },
+      { seq: 1, tick: 0, outcome: 'late' },
+    ],
+  );
+});
+
+test('AC2: an applied answer without a finite confidence is reported with a null confidence', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const { decisions, onDecision } = recordDecisions();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision });
+
+  await jev.waitForCalls(1);
+  jev.release(0, { ok: true, direction: 'up' });
+  await game.until(() => game.directions().length === 1);
+  await game.write(overText(1, 0));
+  await run;
+
+  assert.deepEqual(
+    decisions.map(({ direction, confidence, outcome }) => ({ direction, confidence, outcome })),
+    [{ direction: 'up', confidence: null, outcome: 'applied' }],
+  );
+});
+
+test('AC2: a chooseDirection that throws reports no decision and ends the run with internal-error', TEST_OPTIONS, async (t) => {
+  const game = await startScriptedGame(t, { scores: [1] });
+  const jev = {
+    chooseDirection() {
+      throw new Error('raw secret text');
+    },
+  };
+  const { decisions, onDecision } = recordDecisions();
+
+  const result = await playRun({ gameUrl: game.url, lives: 1, jev, onDecision });
+
+  assert.equal(result.reason, 'internal-error');
+  assert.deepEqual(decisions, []);
+  assertCounts(result.summary, {});
+});
+
+test('AC2: an onDecision that throws does not break the run or its counts', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  let reports = 0;
+  const onDecision = () => {
+    reports += 1;
+    throw new Error('observer failure');
+  };
+  const run = playRun({ gameUrl: game.url, lives: 1, jev, onDecision });
+
+  await jev.waitForCalls(1);
+  jev.release(0, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(overText(1, 3));
+  const result = await run;
+
+  assert.equal(result.ok, true);
+  assert.equal(reports, 1);
+  assert.deepEqual(game.directions(), ['up']);
+  assert.deepEqual(result.summary.scores, [3]);
+  assertCounts(result.summary, { applied: 1 });
+});
+
+test('AC4: the player skips decision and agent events interleaved in its stream and still finishes the run', TEST_OPTIONS, async (t) => {
+  const game = await startManualGame(t);
+  const jev = createFakeJev();
+  const run = playRun({ gameUrl: game.url, lives: 1, jev });
+  const agentStart = frameText('agent', { run: 1, status: 'started', lives: 1 });
+  const decision = frameText('decision', { run: 1, seq: 1, outcome: 'applied' });
+
+  await jev.waitForCalls(1);
+  await game.write(agentStart + decision);
+  jev.release(0, ok('up'));
+  await game.until(() => game.directions().length === 1);
+  await game.write(decision + overText(1, 2) + frameText('agent', { run: 1, status: 'ended' }));
+  const result = await run;
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.summary.scores, [2]);
+  assert.deepEqual(game.directions(), ['up']);
+  assertCounts(result.summary, { applied: 1 });
+});

@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from './config.js';
+import { createAgentRunner } from './agent-runner.js';
 import { createGameApp } from './game-app.js';
 
 const HOST = '127.0.0.1';
@@ -33,7 +34,8 @@ export async function main({
     return { ok: false };
   }
   const { tickMs, port } = configResult.config;
-  const app = createGameApp({ tickMs, random, clock, log });
+  const agent = (collaborators) => createAgentRunner({ env, ...collaborators });
+  const app = createGameApp({ tickMs, random, clock, log, agent });
   const outcome = await listen(app, port);
   if (!outcome.listening) {
     log(`Could not listen on port ${port}`);

@@ -9,6 +9,10 @@ const BODY_LIMIT_BYTES = 1024;
 const BODY_FAILURE_STATUS = Object.freeze({ 'invalid-body': 400, 'body-too-large': 413 });
 const DIRECTION_FAILURE_STATUS = Object.freeze({ 'invalid-direction': 400, 'not-running': 409 });
 
+function agentFailureStatus(reason) {
+  return reason === 'agent-running' ? 409 : 503;
+}
+
 function sendJson(response, status, body) {
   const text = JSON.stringify(body);
   response.writeHead(status, {
@@ -26,10 +30,23 @@ function pathOf(url) {
   return url.split('?')[0];
 }
 
-export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset }) {
+export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset, agent }) {
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
   const stream = createEventStream();
+  const runner =
+    typeof agent === 'function'
+      ? agent({ gameUrl: () => `http://127.0.0.1:${server.address().port}`, broadcastEvent: stream.broadcastEvent })
+      : agent;
+
+  function handleAgentRequest(response) {
+    const started = runner.start();
+    if (started.ok) {
+      sendJson(response, 202, { run: started.run, status: 'started', lives: started.lives });
+    } else {
+      sendJson(response, agentFailureStatus(started.reason), { error: started.reason });
+    }
+  }
 
   function onTick() {
     const next = tick(state, { random });
@@ -71,6 +88,8 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
       sendJson(response, 200, startNewGame());
     } else if (request.method === 'POST' && path === '/api/direction') {
       handleDirectionRequest(request, response);
+    } else if (request.method === 'POST' && path === '/api/agent' && runner) {
+      handleAgentRequest(response);
     } else if (request.method === 'GET' && assets.handles(path)) {
       assets.serve(path, response);
     } else {
@@ -95,10 +114,11 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
     return result;
   }
 
-  function close() {
+  async function close() {
     clock.clearInterval(intervalHandle);
     stream.endAll();
-    return new Promise((resolve) => {
+    await runner?.settled();
+    await new Promise((resolve) => {
       server.close(() => resolve());
     });
   }
