@@ -36,3 +36,36 @@ The key for Jev must be in the environment variable `JEV_MAF_LAB`. These variabl
 | `JEV_BASE_URL` | `https://api.typesafe.ai` | Base URL of Jev; requests go to `<JEV_BASE_URL>/v1/systemone` (default `https://api.typesafe.ai/v1/systemone`; `http:` is accepted only for `127.0.0.1`, `localhost` and `[::1]`) |
 | `JEV_MODEL` | `jev-latest` | Jev model name |
 | `JEV_TIMEOUT_MS` | `1000` | Time limit of one Jev request in milliseconds (1 to 60000) |
+
+## Agent from the page
+
+`POST /api/agent` starts an agent run inside the server: the same player as `npm run agent`, playing this server's own game. The request body is not read. Only one run is active at a time, and runs are numbered from 1 per server process.
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 202 | `{"run":1,"status":"started","lives":10}` | The run started; the answer is sent at once. |
+| 409 | `{"error":"agent-running"}` | A run is already active; nothing changes. |
+| 503 | `{"error":"invalid-lives"}`, `{"error":"invalid-jev-base-url"}` or `{"error":"invalid-jev-timeout-ms"}` | A player variable in the server environment is invalid; no run starts. |
+| 503 | `{"error":"missing-key"}` | `JEV_MAF_LAB` is absent or empty; no run starts. |
+
+The checks run in this order: active run, player variables, key. Other methods on `/api/agent` answer 404 `{"error":"not-found"}`.
+
+`npm start` reads `JEV_MAF_LAB`, `LIVES`, `JEV_BASE_URL`, `JEV_MODEL` and `JEV_TIMEOUT_MS` for this route, with the meaning and defaults of the table above, and ignores `GAME_URL`.
+
+Two named events on `GET /api/events` report the run. The `snake` and `mouse` events are unchanged.
+
+- `agent` at the start: `{"run":n,"status":"started","lives":L}`.
+- `decision`, once per decision: `{"run":n,"seq":k,"life":l,"tick":t,"direction":d,"confidence":c,"latencyMs":m,"outcome":o}`.
+  - `life` (from 1) and `tick` are those of the frame the decision was asked for.
+  - `outcome` is `applied`, `late`, `timeout`, `http-error`, `network-error`, `invalid-answer`, `missing-key` or `invalid-state`.
+  - `direction` (`up`, `down`, `left` or `right`) and `confidence` are Jev's answer when Jev returned a valid one: for `applied`, and for `late` whenever Jev returned a valid answer before the decision was closed (by a newer frame, or by the end of its life or of the run). They are `null` otherwise.
+  - `latencyMs` is the time from asking Jev to its answer or typed failure, in whole milliseconds. It is `null` only for a `late` decision that the end of its life or of the run closed before Jev answered.
+- `agent` at the end: `{"run":n,"status":"ended","ok":true,"scores":[...],"best":b,"total":s,"decisions":d,"applied":a,"failures":f}`. When the run failed, `ok` is `false` and `reason` is one of `unreachable`, `bad-response`, `bad-stream`, `stream-ended` or `internal-error`; the scores are those of the lives finished before the failure. A `POST /api/agent` sent on receiving this event is accepted.
+
+Ordering: `seq` is 1, 2, ... in the order Jev was asked, but `decision` events are sent in the order the decisions settle (when they are counted), so `seq` can arrive out of order. Use `seq` or `tick` to order them by ask time. A client that connects during a run receives the events from then on; nothing is replayed.
+
+Notes:
+
+- Use `TICK_MS=500` or more for agent play. Measured Jev latency (median about 165 to 168 ms, p95 200 to 272 ms, maximum 490 to 551 ms) exceeds the default 150 ms tick, so at the default most answers arrive after the next tick and count as `late`.
+- While a run is active, the keyboard and `POST /api/direction` still steer the same game, and `POST /api/game` restarts it.
+- Starting a run restarts the current game, also one being played by hand.

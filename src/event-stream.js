@@ -24,6 +24,7 @@ function isUnwritable(response) {
 
 export function createEventStream() {
   const clients = new Set();
+  let closed = false;
 
   function remove(response) {
     clients.delete(response);
@@ -43,6 +44,10 @@ export function createEventStream() {
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     });
+    if (closed) {
+      response.end();
+      return;
+    }
     clients.add(response);
     response.on('close', () => remove(response));
     send(response, formatState(state));
@@ -55,16 +60,24 @@ export function createEventStream() {
     }
   }
 
+  function broadcastEvent(name, data) {
+    const text = formatFrame(name, data);
+    for (const response of [...clients]) {
+      send(response, text);
+    }
+  }
+
   function size() {
     return clients.size;
   }
 
   function endAll() {
+    closed = true;
     for (const response of [...clients]) {
       remove(response);
       response.end();
     }
   }
 
-  return { add, broadcast, size, endAll };
+  return { add, broadcast, broadcastEvent, size, endAll };
 }

@@ -91,3 +91,56 @@ test('a client whose response is closed is removed and not written to', () => {
   assert.equal(alive.writes.length, 2);
   assert.equal(stream.size(), 1);
 });
+
+test('a client added after endAll() is ended at once, gets no frame and is not counted', () => {
+  const stream = createEventStream();
+  stream.endAll();
+  const response = fakeResponse();
+
+  stream.add(response, STATE);
+  stream.broadcast(STATE);
+  stream.broadcastEvent('agent', { run: 1 });
+
+  assert.equal(response.head.status, 200);
+  assert.equal(response.writableEnded, true);
+  assert.deepEqual(response.writes, []);
+  assert.equal(stream.size(), 0);
+});
+
+test('broadcastEvent writes one named frame to each client and nothing else', () => {
+  const stream = createEventStream();
+  const first = fakeResponse();
+  const second = fakeResponse();
+  stream.add(first, STATE);
+  stream.add(second, STATE);
+  const initialWrites = first.writes.length;
+
+  stream.broadcastEvent('agent', { run: 1, status: 'started', lives: 2 });
+
+  const expected = 'event: agent\ndata: {"run":1,"status":"started","lives":2}\n\n';
+  assert.deepEqual(first.writes.slice(initialWrites), [expected]);
+  assert.deepEqual(second.writes.slice(initialWrites), [expected]);
+  assert.equal(stream.size(), 2);
+});
+
+test('broadcastEvent skips and removes destroyed and ended clients', () => {
+  const stream = createEventStream();
+  const destroyed = fakeResponse();
+  const ended = fakeResponse();
+  const alive = fakeResponse();
+  for (const response of [destroyed, ended, alive]) {
+    stream.add(response, STATE);
+  }
+  destroyed.destroyed = true;
+  ended.writableEnded = true;
+  const writesBefore = [destroyed, ended].map((response) => response.writes.length);
+
+  stream.broadcastEvent('decision', { run: 1, seq: 1 });
+
+  assert.deepEqual(
+    [destroyed, ended].map((response) => response.writes.length),
+    writesBefore,
+  );
+  assert.equal(alive.writes.at(-1), 'event: decision\ndata: {"run":1,"seq":1}\n\n');
+  assert.equal(stream.size(), 1);
+});

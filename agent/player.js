@@ -62,7 +62,8 @@ function isStartOfLife(snakeFrame) {
 function toAnswer(result) {
   if (typeof result === 'object' && result !== null) {
     if (result.ok === true && DIRECTIONS.includes(result.direction)) {
-      return { ok: true, direction: result.direction };
+      const confidence = Number.isFinite(result.confidence) ? result.confidence : null;
+      return { ok: true, direction: result.direction, confidence };
     }
     if (result.ok === false && CLIENT_FAILURE_REASONS.includes(result.reason)) {
       return { ok: false, reason: result.reason };
@@ -110,7 +111,14 @@ async function discardBody(response) {
   }
 }
 
-function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
+function createRun({
+  gameUrl,
+  lives,
+  jev,
+  fetch = globalThis.fetch,
+  onDecision = () => {},
+  now = () => performance.now(),
+}) {
   const tally = createTally();
   const controller = new AbortController();
   const openCalls = new Set();
@@ -124,15 +132,39 @@ function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
   let phase = 'awaiting-start';
   let pendingSnake = null;
   let snakeSerial = 0;
+  let askedCount = 0;
 
   function isCurrent(call) {
     return !closed && call.serial === snakeSerial;
   }
 
-  function settleCall(call, count) {
+  function settleCall(call, outcome) {
     if (call.counted) return;
     dropUncounted(call);
-    count();
+    if (outcome === 'applied') {
+      tally.countApplied();
+    } else {
+      tally.countFailure(outcome);
+    }
+    reportDecision(call, outcome);
+  }
+
+  function reportDecision(call, outcome) {
+    const { answer } = call;
+    const hasDirection = answer !== null && answer.direction !== null;
+    try {
+      onDecision({
+        seq: call.seq,
+        life: call.life,
+        tick: call.tick,
+        direction: hasDirection ? answer.direction : null,
+        confidence: hasDirection ? answer.confidence : null,
+        latencyMs: answer === null ? null : Math.round(answer.answeredAt - call.askedAt),
+        outcome,
+      });
+    } catch {
+      // An observer failure must not end the run.
+    }
   }
 
   function dropUncounted(call) {
@@ -141,7 +173,7 @@ function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
   }
 
   function countLate(call) {
-    settleCall(call, () => tally.countFailure('late'));
+    settleCall(call, 'late');
   }
 
   function closeRun() {
@@ -200,7 +232,7 @@ function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
       countLate(call);
       return;
     }
-    settleCall(call, tally.countApplied);
+    settleCall(call, 'applied');
     await postDirection(direction);
   }
 
@@ -219,8 +251,13 @@ function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
   function receiveAnswer(call, result) {
     if (call.counted) return;
     const answer = toAnswer(result);
+    call.answer = {
+      direction: answer.ok ? answer.direction : null,
+      confidence: answer.ok ? answer.confidence : null,
+      answeredAt: now(),
+    };
     if (!answer.ok) {
-      settleCall(call, () => tally.countFailure(answer.reason));
+      settleCall(call, answer.reason);
     } else if (!isCurrent(call)) {
       countLate(call);
     } else {
@@ -241,8 +278,17 @@ function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
     receiveAnswer(call, result);
   }
 
-  function askJev(state) {
-    const call = { serial: snakeSerial, counted: false };
+  function askJev(snakeFrame, state) {
+    askedCount += 1;
+    const call = {
+      serial: snakeSerial,
+      counted: false,
+      seq: askedCount,
+      life: tally.livesPlayed() + 1,
+      tick: snakeFrame.tick,
+      askedAt: now(),
+      answer: null,
+    };
     openCalls.add(call);
     runTask(() => answerCall(call, state));
   }
@@ -280,13 +326,14 @@ function createRun({ gameUrl, lives, jev, fetch = globalThis.fetch }) {
     }
     pendingSnake = null;
     if (phase === 'playing' && snakeFrame.status === 'running') {
-      askJev(buildDecisionState(snakeFrame, data));
+      askJev(snakeFrame, buildDecisionState(snakeFrame, data));
     }
   }
 
   function handleFrame({ event, data }) {
     if (event === 'snake') return handleSnake(data);
     if (event === 'mouse') return handleMouse(data);
+    if (event === 'decision' || event === 'agent') return undefined;
     throw new RunFailure('bad-stream');
   }
 
