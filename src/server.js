@@ -33,7 +33,7 @@ export async function main({
     return { ok: false };
   }
   const { tickMs, port } = configResult.config;
-  const app = createGameApp({ tickMs, random, clock });
+  const app = createGameApp({ tickMs, random, clock, log });
   const outcome = await listen(app, port);
   if (!outcome.listening) {
     log(`Could not listen on port ${port}`);

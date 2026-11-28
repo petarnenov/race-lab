@@ -410,7 +410,6 @@ test('a malformed request target answers 404 with a fixed body and the game and 
 test('an unknown route answers 404 with a fixed JSON body', TEST_OPTIONS, async (t) => {
   const { app, port } = await startFixture(t);
   const routes = [
-    { method: 'GET', path: '/' },
     { method: 'GET', path: '/nope' },
     { method: 'GET', path: '/api/state/' },
     { method: 'GET', path: '/api/events-x' },

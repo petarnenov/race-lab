@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { changeDirection as changeGameDirection, createGame, restartGame, startGame, tick } from './game.js';
 import { createEventStream } from './event-stream.js';
+import { createStaticAssets } from './static-assets.js';
 import { readDirection, readJsonBody } from './request-body.js';
 
 const BODY_LIMIT_BYTES = 1024;
@@ -25,7 +26,8 @@ function pathOf(url) {
   return url.split('?')[0];
 }
 
-export function createGameApp({ tickMs, random, clock }) {
+export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset }) {
+  const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
   const stream = createEventStream();
 
@@ -69,6 +71,8 @@ export function createGameApp({ tickMs, random, clock }) {
       sendJson(response, 200, startNewGame());
     } else if (request.method === 'POST' && path === '/api/direction') {
       handleDirectionRequest(request, response);
+    } else if (request.method === 'GET' && assets.handles(path)) {
+      assets.serve(path, response);
     } else {
       sendJson(response, 404, { error: 'not-found' });
     }
