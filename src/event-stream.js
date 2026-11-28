@@ -2,13 +2,14 @@ function formatFrame(name, data) {
   return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-function formatState(state) {
+function formatState(state, bestScore) {
   const snake = formatFrame('snake', {
     tick: state.tick,
     status: state.status,
     score: state.score,
     direction: state.direction,
     segments: state.snake,
+    bestScore,
   });
   const mouse = formatFrame('mouse', {
     tick: state.tick,
@@ -38,7 +39,7 @@ export function createEventStream() {
     response.write(text);
   }
 
-  function add(response, state) {
+  function add(response, state, bestScore) {
     response.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -50,11 +51,11 @@ export function createEventStream() {
     }
     clients.add(response);
     response.on('close', () => remove(response));
-    send(response, formatState(state));
+    send(response, formatState(state, bestScore));
   }
 
-  function broadcast(state) {
-    const text = formatState(state);
+  function broadcast(state, bestScore) {
+    const text = formatState(state, bestScore);
     for (const response of [...clients]) {
       send(response, text);
     }

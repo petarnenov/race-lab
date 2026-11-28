@@ -33,6 +33,7 @@ function pathOf(url) {
 export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset, agent }) {
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
+  let bestScore = 0;
   const stream = createEventStream();
   const runner =
     typeof agent === 'function'
@@ -63,11 +64,16 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
     }
   }
 
+  function recordBestScore() {
+    bestScore = Math.max(bestScore, state.score);
+  }
+
   function onTick() {
     const next = tick(state, { random });
     if (next.tick !== state.tick) {
       state = next;
-      stream.broadcast(state);
+      recordBestScore();
+      stream.broadcast(state, bestScore);
     }
   }
 
@@ -98,7 +104,7 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
     if (request.method === 'GET' && path === '/api/state') {
       sendJson(response, 200, state);
     } else if (request.method === 'GET' && path === '/api/events') {
-      stream.add(response, state);
+      stream.add(response, state, bestScore);
     } else if (request.method === 'POST' && path === '/api/game') {
       sendJson(response, 200, startNewGame());
     } else if (request.method === 'POST' && path === '/api/direction') {
@@ -119,7 +125,8 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
 
   function startNewGame() {
     state = startGame(restartGame({ random }));
-    stream.broadcast(state);
+    recordBestScore();
+    stream.broadcast(state, bestScore);
     return state;
   }
 
@@ -127,6 +134,7 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
     const result = changeGameDirection(state, direction);
     if (result.ok) {
       state = result.state;
+      recordBestScore();
     }
     return result;
   }

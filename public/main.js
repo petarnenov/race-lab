@@ -37,6 +37,7 @@ const COLORS = { board: '#1b2430', grid: '#2a3646', mouse: '#e8a33d', head: '#7d
 const canvas = document.getElementById('board');
 const context = canvas.getContext('2d');
 const scoreElement = document.getElementById('score');
+const bestElement = document.getElementById('best');
 const statusElement = document.getElementById('status');
 const noticeElement = document.getElementById('notice');
 const startButton = document.getElementById('start');
@@ -71,8 +72,9 @@ function render() {
     context.fillStyle = COLORS[cell.kind];
     context.fillRect(cell.x, cell.y, cell.size, cell.size);
   }
-  const { scoreText, statusText } = describeView(view);
+  const { scoreText, bestText, statusText } = describeView(view);
   scoreElement.textContent = scoreText;
+  bestElement.textContent = bestText;
   statusElement.textContent = statusText;
 }
 

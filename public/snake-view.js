@@ -67,7 +67,8 @@ function isSnakeFrame(data) {
     isCount(data.score) &&
     DIRECTIONS.has(data.direction) &&
     Array.isArray(data.segments) &&
-    data.segments.every(isCell)
+    data.segments.every(isCell) &&
+    isCount(data.bestScore)
   );
 }
 
@@ -83,7 +84,14 @@ export function parseSnakeData(text) {
   const segments = data.segments.map(({ x, y }) => ({ x, y }));
   return {
     ok: true,
-    frame: { tick: data.tick, status: data.status, score: data.score, direction: data.direction, segments },
+    frame: {
+      tick: data.tick,
+      status: data.status,
+      score: data.score,
+      direction: data.direction,
+      segments,
+      bestScore: data.bestScore,
+    },
   };
 }
 
@@ -96,7 +104,7 @@ export function parseMouseData(text) {
 }
 
 export function initialView() {
-  return { connected: false, status: null, score: 0, tick: 0, segments: [], mouse: null };
+  return { connected: false, status: null, score: 0, bestScore: 0, tick: 0, segments: [], mouse: null };
 }
 
 export function applySnake(view, frame) {
@@ -105,6 +113,7 @@ export function applySnake(view, frame) {
     connected: true,
     status: frame.status,
     score: frame.score,
+    bestScore: frame.bestScore,
     tick: frame.tick,
     segments: frame.segments,
   };
@@ -130,7 +139,11 @@ function statusTextOf(view) {
 }
 
 export function describeView(view) {
-  return { scoreText: `Score: ${view.score}`, statusText: statusTextOf(view) };
+  return {
+    scoreText: `Score: ${view.score}`,
+    bestText: `Max Score: ${view.bestScore}`,
+    statusText: statusTextOf(view),
+  };
 }
 
 function cellAt(kind, cell) {
