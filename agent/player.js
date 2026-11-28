@@ -52,7 +52,8 @@ function isSnakeFrame(data) {
 }
 
 function isMouseFrame(data) {
-  return Number.isInteger(data.tick) && isCell(data);
+  const hasValidPoison = data.poison === undefined || data.poison === null || isCell(data.poison);
+  return Number.isInteger(data.tick) && isCell(data) && hasValidPoison;
 }
 
 function isStartOfLife(snakeFrame) {

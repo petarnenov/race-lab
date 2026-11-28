@@ -40,6 +40,8 @@ test('the state holds grid, coordinate text, snake length, snake parts, directio
     mouse: { x: 2, y: 5 },
     score: 7,
     mouseFromHead: { dx: -8, dy: -5, text: 'from the head, the mouse is 5 cells up and 8 cells left' },
+    poison: null,
+    poisonFromHead: null,
     moves: {
       up: { result: 'free', distanceToMouse: 12, closer: true, reachableCells: 398 },
       down: { result: 'free', distanceToMouse: 14, closer: false, reachableCells: 398 },
@@ -59,7 +61,8 @@ test('the state is a copy that shares nothing with the frames and carries no ext
   assert.equal(snake.segments[0].x, 10);
   assert.equal(mouse.x, 3);
   assert.deepEqual(Object.keys(state).sort(), [
-    'coordinates', 'direction', 'grid', 'mouse', 'mouseFromHead', 'moves', 'score', 'snakeLength', 'snakeParts',
+    'coordinates', 'direction', 'grid', 'mouse', 'mouseFromHead', 'moves', 'poison', 'poisonFromHead', 'score',
+    'snakeLength', 'snakeParts',
   ]);
   assert.deepEqual(buildDecisionState(snake, mouse).snakeParts, ['10,10 0,0', '9,10 -1,0', '8,10 -2,0']);
   assert.deepEqual(Object.keys(buildDecisionState(snake, mouse).mouse).sort(), ['x', 'y']);
@@ -475,4 +478,129 @@ test('result, closer and reachableCells equal an independent oracle on generated
   assert.ok(checked > 500, `checked ${checked}`);
   assert.ok(trapsSeen > 20, `traps ${trapsSeen}`);
   assert.ok(eatingSeen > 50, `eating ${eatingSeen}`);
+});
+
+// B8: the poisonous mouse
+
+function stateWithPoison(poison, segments = CENTRE_SNAKE, mouse = { x: 3, y: 4 }) {
+  return buildDecisionState(snakeFrame({ segments }), { ...mouseFrame(mouse), poison });
+}
+
+const POISON_ABSENT_OR_NULL_CASES = [
+  ['absent', mouseFrame()],
+  ['undefined', { ...mouseFrame(), poison: undefined }],
+  ['null', { ...mouseFrame(), poison: null }],
+];
+
+for (const [name, mouse] of POISON_ABSENT_OR_NULL_CASES) {
+  test(`B8: a poison that is ${name} gives poison null and poisonFromHead null`, () => {
+    const state = buildDecisionState(snakeFrame({ segments: CENTRE_SNAKE }), mouse);
+
+    assert.equal(state.poison, null);
+    assert.equal(state.poisonFromHead, null);
+  });
+}
+
+test('B8: a poison cell is copied into poison without extra fields and shares nothing with the frame', () => {
+  const poison = { x: 14, y: 17, extra: 1 };
+
+  const state = stateWithPoison(poison);
+  state.poison.x = 99;
+
+  assert.equal(poison.x, 14);
+  assert.deepEqual(stateWithPoison(poison).poison, { x: 14, y: 17 });
+});
+
+test('B8: the state lists poison and poisonFromHead after mouseFromHead and before moves', () => {
+  const keys = Object.keys(stateWithPoison({ x: 14, y: 17 }));
+
+  assert.deepEqual(keys.slice(keys.indexOf('mouseFromHead')), ['mouseFromHead', 'poison', 'poisonFromHead', 'moves']);
+});
+
+const POISON_TEXT_CASES = [
+  ['down and right', { x: 14, y: 17 }, 4, 7, 'from the head, the poisonous mouse is 7 cells down and 4 cells right'],
+  ['up by one', { x: 10, y: 9 }, 0, -1, 'from the head, the poisonous mouse is 1 cell up'],
+  ['left only', { x: 3, y: 10 }, -7, 0, 'from the head, the poisonous mouse is 7 cells left'],
+  ['on the head', { x: 10, y: 10 }, 0, 0, 'the poisonous mouse is on the head'],
+];
+
+for (const [name, poison, dx, dy, text] of POISON_TEXT_CASES) {
+  test(`B8: poisonFromHead gives the offset and the poisonous mouse wording: ${name}`, () => {
+    const state = stateWithPoison(poison);
+
+    assert.deepEqual(state.poison, poison);
+    assert.deepEqual(state.poisonFromHead, { dx, dy, text });
+  });
+}
+
+test('B8: the poison does not change mouse or mouseFromHead', () => {
+  const state = stateWithPoison({ x: 14, y: 17 });
+
+  assert.deepEqual(state.mouse, { x: 3, y: 4 });
+  assert.deepEqual(state.mouseFromHead, {
+    dx: -7,
+    dy: -6,
+    text: 'from the head, the mouse is 6 cells up and 7 cells left',
+  });
+});
+
+const VERTICAL_SNAKE = cellsOf([[10, 10], [10, 11], [10, 12]]);
+const POISON_MOVE_CASES = [
+  ['up', { x: 10, y: 9 }, CENTRE_SNAKE],
+  ['down', { x: 10, y: 11 }, CENTRE_SNAKE],
+  ['right', { x: 11, y: 10 }, CENTRE_SNAKE],
+  ['left', { x: 9, y: 10 }, VERTICAL_SNAKE],
+];
+
+for (const [direction, poison, segments] of POISON_MOVE_CASES) {
+  test(`B8: a move into the poison cell is poison without distance, closer or reachable cells: ${direction}`, () => {
+    const { moves } = stateWithPoison(poison, segments);
+
+    assert.deepEqual(moves[direction], { result: 'poison', distanceToMouse: null, closer: false, reachableCells: null });
+    const others = Object.entries(moves).filter(([name]) => name !== direction);
+    assert.equal(others.some(([, move]) => move.result === 'poison'), false);
+  });
+}
+
+test('B8: a reverse beats the poison on the cell behind the head', () => {
+  assert.equal(stateWithPoison({ x: 9, y: 10 }).moves.left.result, 'reverse');
+});
+
+test('B8: the poison beats body when the poison sits on a body cell that would be hit', () => {
+  const hook = cellsOf([[5, 5], [4, 5], [4, 4], [5, 4], [6, 4]]);
+
+  assert.equal(stateWithPoison(null, hook).moves.up.result, 'body');
+  assert.equal(stateWithPoison({ x: 5, y: 4 }, hook).moves.up.result, 'poison');
+});
+
+test('B8: the poison cell blocks the look-ahead so reachableCells of a free move drops by one', () => {
+  const far = { x: 19, y: 19 };
+  const open = stateWithPoison(null, CENTRE_SNAKE, far).moves.up.reachableCells;
+  const withPoison = stateWithPoison({ x: 5, y: 5 }, CENTRE_SNAKE, far).moves.up;
+
+  assert.equal(open, 398);
+  assert.deepEqual(withPoison, { result: 'free', distanceToMouse: 19, closer: false, reachableCells: 397 });
+});
+
+// Head (0,3) with a 9-cell pocket above it (x 0-2, y 0-2) closed by the body; the snake is 9 parts long.
+const POISON_POCKET_SNAKE = cellsOf([[0, 3], [1, 3], [2, 3], [3, 3], [3, 2], [3, 1], [3, 0], [4, 0], [5, 0]]);
+
+test('B8: a poison inside the pocket shrinks it below the snake length and makes the move a trap', () => {
+  const far = { x: 19, y: 19 };
+
+  const withoutPoison = stateWithPoison(null, POISON_POCKET_SNAKE, far).moves.up;
+  const withPoison = stateWithPoison({ x: 2, y: 0 }, POISON_POCKET_SNAKE, far).moves.up;
+
+  assert.equal(withoutPoison.result, 'free');
+  assert.equal(withoutPoison.reachableCells, 9);
+  assert.equal(withPoison.result, 'trap');
+  assert.equal(withPoison.closer, false);
+  assert.equal(withPoison.reachableCells, 8);
+});
+
+test('B8: a poison outside the pocket leaves the pocket move free', () => {
+  const { moves } = stateWithPoison({ x: 10, y: 10 }, POISON_POCKET_SNAKE, { x: 19, y: 19 });
+
+  assert.equal(moves.up.result, 'free');
+  assert.equal(moves.up.reachableCells, 9);
 });
