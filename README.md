@@ -50,6 +50,16 @@ The key for Jev must be in the environment variable `JEV_MAF_LAB`. These variabl
 
 The checks run in this order: active run, player variables, key. Other methods on `/api/agent` answer 404 `{"error":"not-found"}`.
 
+`POST /api/agent/stop` stops the active run. The request body is not read. After the stop is accepted no further Jev request is sent; a request already in flight may finish, and its answer is not applied. The run ends with the `agent` end event below, with `reason` `stopped-by-user`.
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `{"run":1,"status":"stopped"}` | The run was stopped; sent after its `agent` end event, so a `POST /api/agent` sent on receiving it is accepted. |
+| 409 | `{"error":"agent-not-running"}` | No run is active (also a second stop after the run ended); nothing changes. |
+| 500 | `{"error":"internal-error"}` | The stop failed inside the server; the detail is logged, not sent. |
+
+Other methods on `/api/agent/stop` answer 404 `{"error":"not-found"}`.
+
 `npm start` reads `JEV_MAF_LAB`, `LIVES`, `JEV_BASE_URL`, `JEV_MODEL` and `JEV_TIMEOUT_MS` for this route, with the meaning and defaults of the table above, and ignores `GAME_URL`.
 
 Two named events on `GET /api/events` report the run. The `snake` and `mouse` events are unchanged.
@@ -60,7 +70,8 @@ Two named events on `GET /api/events` report the run. The `snake` and `mouse` ev
   - `outcome` is `applied`, `late`, `timeout`, `http-error`, `network-error`, `invalid-answer`, `missing-key` or `invalid-state`.
   - `direction` (`up`, `down`, `left` or `right`) and `confidence` are Jev's answer when Jev returned a valid one: for `applied`, and for `late` whenever Jev returned a valid answer before the decision was closed (by a newer frame, or by the end of its life or of the run). They are `null` otherwise.
   - `latencyMs` is the time from asking Jev to its answer or typed failure, in whole milliseconds. It is `null` only for a `late` decision that the end of its life or of the run closed before Jev answered.
-- `agent` at the end: `{"run":n,"status":"ended","ok":true,"scores":[...],"best":b,"total":s,"decisions":d,"applied":a,"failures":f}`. When the run failed, `ok` is `false` and `reason` is one of `unreachable`, `bad-response`, `bad-stream`, `stream-ended` or `internal-error`; the scores are those of the lives finished before the failure. A `POST /api/agent` sent on receiving this event is accepted.
+- `agent` at the end: `{"run":n,"status":"ended","ok":true,"scores":[...],"best":b,"total":s,"decisions":d,"applied":a,"failures":f}`. When the run failed, `ok` is `false` and `reason` is one of `unreachable`, `bad-response`, `bad-stream`, `stream-ended`, `internal-error` or `stopped-by-user`; the scores are those of the lives finished before the failure or the stop. A `POST /api/agent` sent on receiving this event is accepted.
+  - `stopped-by-user` means `POST /api/agent/stop` ended the run. The stop does not restart the game, and a `POST /api/game` the agent sent just before the stop may still land.
 
 Ordering: `seq` is 1, 2, ... in the order Jev was asked, but `decision` events are sent in the order the decisions settle (when they are counted), so `seq` can arrive out of order. Use `seq` or `tick` to order them by ask time. A client that connects during a run receives the events from then on; nothing is replayed.
 

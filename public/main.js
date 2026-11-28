@@ -19,9 +19,12 @@ import {
   createAgentControls,
   initialAgentView,
   isStartEnabled,
+  isStopEnabled,
   lineTexts,
   markStartAnswered,
   markStartRequested,
+  markStopAnswered,
+  markStopRequested,
   markStreamError,
   markStreamOpen,
   parseAgentData,
@@ -38,6 +41,7 @@ const statusElement = document.getElementById('status');
 const noticeElement = document.getElementById('notice');
 const startButton = document.getElementById('start');
 const agentButton = document.getElementById('agent');
+const stopAgentButton = document.getElementById('stop-agent');
 const decisionsElement = document.getElementById('decisions');
 
 const controls = createControls({ fetch: window.fetch.bind(window) });
@@ -79,6 +83,7 @@ function update(change) {
 
 function renderAgent() {
   agentButton.disabled = !isStartEnabled(agentView);
+  stopAgentButton.disabled = !isStopEnabled(agentView);
   const items = lineTexts(agentView).map((text) => {
     const item = document.createElement('li');
     item.textContent = text;
@@ -149,6 +154,16 @@ agentButton.addEventListener('click', async () => {
   const result = await agentControls.startAgent();
   showResult(result);
   updateAgent((current) => markStartAnswered(current, result));
+});
+
+stopAgentButton.addEventListener('click', async () => {
+  if (!isStopEnabled(agentView)) {
+    return;
+  }
+  updateAgent(markStopRequested);
+  const result = await agentControls.stopAgent();
+  showResult(result);
+  updateAgent((current) => markStopAnswered(current, result));
 });
 
 render();

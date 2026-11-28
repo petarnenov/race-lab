@@ -9,9 +9,12 @@ import {
   formatDecision,
   initialAgentView,
   isStartEnabled,
+  isStopEnabled,
   lineTexts,
   markStartAnswered,
   markStartRequested,
+  markStopAnswered,
+  markStopRequested,
   markStreamError,
   markStreamOpen,
   parseAgentData,
@@ -416,4 +419,160 @@ test('a raw text body that is not JSON gives exactly the generic text', async ()
   const result = await createAgentControls({ fetch }).startAgent();
   assert.equal(result.notice, GENERIC_TEXT);
   assert.ok(!result.notice.includes('ECONNREFUSED'));
+});
+
+// ---------------------------------------------------------------- B3: stop state and stopAgent
+
+const activeView = (run = 1) => markStartAnswered(markStartRequested(initialAgentView()), answer({ run }));
+const unknownActiveView = () => markStartAnswered(markStartRequested(initialAgentView()), answer({ run: null }));
+const viewWithLines = (view) => reduceDecisions(view, [decisionOf(1, 1), decisionOf(1, 2)]);
+const stopAnswer = (overrides) => ({ ok: true, notice: null, notRunning: false, ...overrides });
+
+test('B3 AC1: the stop button is disabled when idle and while the start is pending', () => {
+  assert.equal(isStopEnabled(initialAgentView()), false);
+  assert.equal(isStopEnabled(markStartRequested(initialAgentView())), false);
+});
+
+test('B3 AC1: the stop button is enabled for an active run and for an unknown active run', () => {
+  assert.equal(isStopEnabled(activeView()), true);
+  assert.equal(isStopEnabled(unknownActiveView()), true);
+});
+
+test('B3 AC1: the stop button is disabled again when the run ended', () => {
+  assert.equal(isStopEnabled(applyAgentEvent(activeView(), ended(1, false))), false);
+});
+
+test('B3 AC1: the stop button is disabled while the stop is pending', () => {
+  assert.equal(isStopEnabled(markStopRequested(activeView())), false);
+});
+
+test('B3 AC2: markStopRequested records the active run as the target', () => {
+  const view = markStopRequested(activeView(4));
+  assert.equal(view.stopPending, true);
+  assert.equal(view.stopTarget, 4);
+});
+
+test('B3 AC2: markStopRequested records an unknown target when the run number is unknown', () => {
+  const view = markStopRequested(unknownActiveView());
+  assert.equal(view.stopPending, true);
+  assert.equal(view.stopTarget, 'unknown');
+});
+
+test('B3 AC2: a 200 answer clears the pending stop and leaves the active run for the ended event', () => {
+  const view = markStopAnswered(markStopRequested(activeView(2)), stopAnswer());
+  assert.equal(view.stopPending, false);
+  assert.equal(view.stopTarget, null);
+  assert.equal(view.activeRun, 2);
+  assert.equal(isStopEnabled(view), true);
+});
+
+test('B3 AC2: a not-running answer clears the recorded run so Start agent is enabled again', () => {
+  const view = markStopAnswered(markStopRequested(activeView(2)), stopAnswer({ ok: false, notRunning: true }));
+  assert.equal(view.activeRun, null);
+  assert.equal(isStartEnabled(view), true);
+  assert.equal(isStopEnabled(view), false);
+});
+
+test('B3 AC2: a not-running answer keeps a newer run that started meanwhile', () => {
+  const requested = markStopRequested(activeView(2));
+  const newer = applyAgentEvent(applyAgentEvent(requested, ended(2)), started(3));
+  const view = markStopAnswered(newer, stopAnswer({ ok: false, notRunning: true }));
+  assert.equal(view.activeRun, 3);
+  assert.equal(isStopEnabled(view), true);
+});
+
+test('B3 AC2: a not-running answer for an unknown target clears the unknown active state', () => {
+  const view = markStopAnswered(markStopRequested(unknownActiveView()), stopAnswer({ ok: false, notRunning: true }));
+  assert.equal(view.unknownRunActive, false);
+  assert.equal(isStartEnabled(view), true);
+});
+
+test('B3 AC2: a refused stop that is not a not-running answer leaves the active state', () => {
+  const view = markStopAnswered(markStopRequested(activeView(2)), stopAnswer({ ok: false, notice: GENERIC_TEXT }));
+  assert.equal(view.activeRun, 2);
+  assert.equal(view.stopPending, false);
+  assert.equal(isStopEnabled(view), true);
+});
+
+for (const [label, result] of [
+  ['a 200', stopAnswer()],
+  ['a not-running answer', stopAnswer({ ok: false, notRunning: true })],
+  ['another refusal', stopAnswer({ ok: false, notice: GENERIC_TEXT })],
+]) {
+  test(`B3 AC4: the decision lines are kept on request and on ${label}`, () => {
+    const requested = markStopRequested(viewWithLines(activeView()));
+    const answered = markStopAnswered(requested, result);
+    assert.deepEqual(lineTexts(requested), lineTexts(viewWithLines(activeView())));
+    assert.deepEqual(lineTexts(answered), lineTexts(requested));
+    assert.equal(lineTexts(answered).length, 2);
+  });
+}
+
+test('B3 AC3: the not-running notice text is fixed', () => {
+  assert.equal(AGENT_NOTICE_TEXT.notRunning, 'No agent run is active');
+});
+
+test('B3 AC2: stopAgent posts to /api/agent/stop without a body', async () => {
+  const { fetch, calls } = fakeFetch(() => jsonResponse(200, { run: 1, status: 'stopped' }));
+  await createAgentControls({ fetch }).stopAgent();
+  assert.deepEqual(calls, [['/api/agent/stop', { method: 'POST' }]]);
+});
+
+test('B3 AC2: stopAgent turns a 200 with a valid body into success without a notice', async () => {
+  const { fetch } = fakeFetch(() => jsonResponse(200, { run: 3, status: 'stopped' }));
+  assert.deepEqual(await createAgentControls({ fetch }).stopAgent(), { ok: true, notice: null, notRunning: false });
+});
+
+for (const [label, body] of [
+  ['a missing run', { status: 'stopped' }],
+  ['a wrong status', { run: 1, status: 'started' }],
+  ['a negative run', { run: -1, status: 'stopped' }],
+  ['a null body', null],
+]) {
+  test(`B3 AC3: stopAgent with a 200 and ${label} is refused with the generic text`, async () => {
+    const { fetch } = fakeFetch(() => jsonResponse(200, body));
+    assert.deepEqual(await createAgentControls({ fetch }).stopAgent(), { ok: false, notice: GENERIC_TEXT, notRunning: false });
+  });
+}
+
+test('B3 AC3: stopAgent with a 200 and an unparsable body is refused with the generic text', async () => {
+  const { fetch } = fakeFetch(() => unparsableResponse(200));
+  const result = await createAgentControls({ fetch }).stopAgent();
+  assert.deepEqual(result, { ok: false, notice: GENERIC_TEXT, notRunning: false });
+});
+
+test('B3 AC2: stopAgent turns a 409 agent-not-running into the not-running notice', async () => {
+  const { fetch } = fakeFetch(() => jsonResponse(409, { error: 'agent-not-running' }));
+  assert.deepEqual(await createAgentControls({ fetch }).stopAgent(), {
+    ok: false,
+    notice: 'No agent run is active',
+    notRunning: true,
+  });
+});
+
+test('B3 AC3: stopAgent with a 409 of another error name gives the generic text and is not a not-running answer', async () => {
+  const { fetch } = fakeFetch(() => jsonResponse(409, { error: 'agent-running' }));
+  assert.deepEqual(await createAgentControls({ fetch }).stopAgent(), { ok: false, notice: GENERIC_TEXT, notRunning: false });
+});
+
+for (const [status, respond] of [
+  [500, () => unparsableResponse(500)],
+  [500, () => jsonResponse(500, { error: RAW_TEXT })],
+  [404, () => jsonResponse(404, { error: 'not-found' })],
+]) {
+  test(`B3 C1: stopAgent with a ${status} answer gives the generic text and never the raw text`, async () => {
+    const { fetch } = fakeFetch(respond);
+    const result = await createAgentControls({ fetch }).stopAgent();
+    assert.deepEqual(result, { ok: false, notice: GENERIC_TEXT, notRunning: false });
+    assert.ok(!JSON.stringify(result).includes('ECONNREFUSED'));
+  });
+}
+
+test('B3 C1: stopAgent with a thrown fetch reports the fixed unreachable text, never the raw error', async () => {
+  const fetch = async () => {
+    throw new Error(RAW_TEXT);
+  };
+  const result = await createAgentControls({ fetch }).stopAgent();
+  assert.deepEqual(result, { ok: false, notice: UNREACHABLE_TEXT, notRunning: false });
+  assert.ok(!JSON.stringify(result).includes('ECONNREFUSED'));
 });

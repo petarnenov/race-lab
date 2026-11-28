@@ -48,6 +48,21 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
     }
   }
 
+  async function handleAgentStopRequest(response) {
+    try {
+      const stopped = await runner.stop();
+      if (!isWritable(response)) return;
+      if (stopped.ok) {
+        sendJson(response, 200, { run: stopped.run, status: 'stopped' });
+      } else {
+        sendJson(response, 409, { error: stopped.reason });
+      }
+    } catch {
+      log('agent stop failed');
+      if (isWritable(response)) sendJson(response, 500, { error: 'internal-error' });
+    }
+  }
+
   function onTick() {
     const next = tick(state, { random });
     if (next.tick !== state.tick) {
@@ -90,6 +105,8 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
       handleDirectionRequest(request, response);
     } else if (request.method === 'POST' && path === '/api/agent' && runner) {
       handleAgentRequest(response);
+    } else if (request.method === 'POST' && path === '/api/agent/stop' && runner) {
+      handleAgentStopRequest(response);
     } else if (request.method === 'GET' && assets.handles(path)) {
       assets.serve(path, response);
     } else {

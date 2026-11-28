@@ -6,10 +6,13 @@ export const AGENT_NOTICE_TEXT = Object.freeze({
   invalidLives: "The server's LIVES setting is invalid",
   invalidJevBaseUrl: "The server's JEV_BASE_URL setting is invalid",
   invalidJevTimeoutMs: "The server's JEV_TIMEOUT_MS setting is invalid",
+  notRunning: 'No agent run is active',
   rejected: NOTICE_TEXT.rejected,
   unreachable: NOTICE_TEXT.unreachable,
 });
 
+const UNKNOWN_RUN = 'unknown';
+const HTTP_OK = 200;
 const HTTP_ACCEPTED = 202;
 const HTTP_CONFLICT = 409;
 const HTTP_UNAVAILABLE = 503;
@@ -100,9 +103,12 @@ export function formatDecision(decision) {
 
 // activeRun is a run number, or null; unknownRunActive is set by a 409 until an ended event.
 // runOrders and endedRuns belong to the current epoch; nextOrder only grows, so later epochs sort above earlier ones.
+// stopTarget is the run that was active when Stop was pressed: a run number, UNKNOWN_RUN or null.
 export function initialAgentView() {
   return {
     pending: false,
+    stopPending: false,
+    stopTarget: null,
     activeRun: null,
     unknownRunActive: false,
     epoch: 0,
@@ -115,6 +121,10 @@ export function initialAgentView() {
 
 export function isStartEnabled(view) {
   return !view.pending && view.activeRun === null && !view.unknownRunActive;
+}
+
+export function isStopEnabled(view) {
+  return !view.stopPending && (view.activeRun !== null || view.unknownRunActive);
 }
 
 export function lineTexts(view) {
@@ -190,6 +200,23 @@ export function markStartAnswered(view, answer) {
   return applyStartAnswer({ ...view, pending: false }, answer);
 }
 
+export function markStopRequested(view) {
+  const stopTarget = view.activeRun ?? UNKNOWN_RUN;
+  return { ...view, stopPending: true, stopTarget };
+}
+
+function withoutStoppedRun(view) {
+  if (view.stopTarget === UNKNOWN_RUN) {
+    return { ...view, unknownRunActive: false };
+  }
+  return view.activeRun === view.stopTarget ? { ...view, activeRun: null } : view;
+}
+
+export function markStopAnswered(view, answer) {
+  const cleared = answer.notRunning ? withoutStoppedRun(view) : view;
+  return { ...cleared, stopPending: false, stopTarget: null };
+}
+
 export function markStreamOpen(view) {
   return {
     ...view,
@@ -236,8 +263,39 @@ async function answerOf(response) {
   return refusal(response.status, await readErrorName(response));
 }
 
+async function readStoppedRun(response) {
+  try {
+    const body = await response.json();
+    return body?.status === 'stopped' && isCount(body.run) ? body.run : null;
+  } catch {
+    return null;
+  }
+}
+
+function stopRefusal(status, errorName) {
+  const notRunning = status === HTTP_CONFLICT && errorName === 'agent-not-running';
+  const notice = notRunning ? AGENT_NOTICE_TEXT.notRunning : AGENT_NOTICE_TEXT.rejected;
+  return { ok: false, notice, notRunning };
+}
+
+async function stopAnswerOf(response) {
+  if (response.status === HTTP_OK) {
+    const run = await readStoppedRun(response);
+    return run === null ? stopRefusal(response.status, null) : { ok: true, notice: null, notRunning: false };
+  }
+  return stopRefusal(response.status, await readErrorName(response));
+}
+
 export function createAgentControls({ fetch }) {
   return {
+    async stopAgent() {
+      try {
+        return await stopAnswerOf(await fetch('/api/agent/stop', { method: 'POST' }));
+      } catch {
+        return { ok: false, notice: AGENT_NOTICE_TEXT.unreachable, notRunning: false };
+      }
+    },
+
     async startAgent() {
       try {
         return await answerOf(await fetch('/api/agent', { method: 'POST' }));

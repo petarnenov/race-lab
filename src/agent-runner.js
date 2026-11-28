@@ -45,12 +45,13 @@ export function createAgentRunner({
     broadcastEvent('decision', { run, ...decision });
   }
 
-  async function play(run, config) {
+  async function play(run, config, signal) {
     const result = await playRun({
       gameUrl: gameUrl(),
       lives: config.lives,
       jev: buildJev(config),
       onDecision: (decision) => reportDecision(run, decision),
+      signal,
     });
     active = null;
     broadcastEvent('agent', toEndEvent(run, result));
@@ -65,13 +66,22 @@ export function createAgentRunner({
     const run = runCount;
     const { lives } = parsed.config;
     broadcastEvent('agent', { run, status: 'started', lives });
-    active = play(run, parsed.config);
+    const controller = new AbortController();
+    active = { run, controller, done: play(run, parsed.config, controller.signal) };
     return { ok: true, run, lives };
   }
 
-  function settled() {
-    return active ?? Promise.resolve();
+  async function stop() {
+    if (active === null) return { ok: false, reason: 'agent-not-running' };
+    const { run, controller, done } = active;
+    controller.abort();
+    await done;
+    return { ok: true, run };
   }
 
-  return { start, settled };
+  function settled() {
+    return active?.done ?? Promise.resolve();
+  }
+
+  return { start, stop, settled };
 }
