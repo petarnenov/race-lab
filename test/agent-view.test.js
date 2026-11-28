@@ -38,7 +38,7 @@ const decisionOf = (run, seq, extra = {}) => ({
   outcome: 'applied',
   ...extra,
 });
-const tickOf = (text) => Number(/^tick (\d+)/.exec(text)[1]);
+const tickOf = (text) => Number(/^tick +(\d+)/.exec(text)[1]);
 const ticksOf = (view) => lineTexts(view).map(tickOf);
 const reduceDecisions = (view, decisions) => decisions.reduce(applyDecision, view);
 const answer = (overrides) => ({ ok: true, notice: null, active: true, run: 1, ...overrides });
@@ -127,7 +127,7 @@ test('an invalid frame is rejected by both parsers, so the view stays unchanged'
 test('formatDecision shows all values with two decimals for confidence', () => {
   assert.equal(
     formatDecision(decisionOf(1, 3, { life: 2, tick: 7, direction: 'left', confidence: 0.5, latencyMs: 120 })),
-    'tick 7  life 2  left  conf 0.50  120 ms  applied',
+    'tick      7  life    2  left   conf 0.50    120 ms  applied',
   );
   assert.match(formatDecision(decisionOf(1, 1, { confidence: 0.123456 })), /conf 0\.12 /);
   assert.match(formatDecision(decisionOf(1, 1, { confidence: 1 })), /conf 1\.00 /);
@@ -135,11 +135,25 @@ test('formatDecision shows all values with two decimals for confidence', () => {
 
 test('formatDecision shows null direction, confidence and latency as a dash', () => {
   const text = formatDecision(decisionOf(1, 1, { direction: null, confidence: null, latencyMs: null, outcome: 'timeout' }));
-  assert.equal(text, 'tick 10  life 1  -  conf -  - ms  timeout');
+  assert.equal(text, 'tick     10  life    1  -      conf    -      - ms  timeout');
 });
 
 test('formatDecision keeps a zero latency and a zero confidence', () => {
-  assert.equal(formatDecision(decisionOf(1, 1, { confidence: 0, latencyMs: 0 })), 'tick 10  life 1  up  conf 0.00  0 ms  applied');
+  assert.equal(formatDecision(decisionOf(1, 1, { confidence: 0, latencyMs: 0 })), 'tick     10  life    1  up     conf 0.00      0 ms  applied');
+});
+
+test('formatDecision keeps every column at the same position as values grow and directions change', () => {
+  const lines = [
+    decisionOf(1, 1, { tick: 9, life: 1, direction: 'up', latencyMs: 9 }),
+    decisionOf(1, 2, { tick: 10, life: 10, direction: 'down', latencyMs: 120 }),
+    decisionOf(1, 3, { tick: 100, life: 100, direction: 'left', latencyMs: 1000 }),
+    decisionOf(1, 4, { tick: 999999, life: 1000, direction: 'right', latencyMs: 60000 }),
+    decisionOf(1, 5, { direction: null, confidence: null, latencyMs: null, outcome: 'timeout' }),
+  ].map(formatDecision);
+  const columnStarts = (line) => [/life/, /(?<=life +\d+  )\S/, /conf/, / ms/, /(?<= ms  )\S/].map((column) => line.search(column));
+  for (const line of lines) {
+    assert.deepEqual(columnStarts(line), columnStarts(lines[0]));
+  }
 });
 
 // ---------------------------------------------------------------- ordering

@@ -305,12 +305,12 @@ test('main.js: agent started, decisions and ended render newest first and drive 
   main.frame('decision', decision(1, 1, 10));
   main.frame('decision', decision(1, 2, 20));
 
-  assert.deepEqual(main.listTexts().slice(0, 2), ['tick 20  life 1  up  conf 0.50  9 ms  applied', 'tick 10  life 1  up  conf 0.50  9 ms  applied']);
+  assert.deepEqual(main.listTexts().slice(0, 2), ['tick     20  life    1  up     conf 0.50      9 ms  applied', 'tick     10  life    1  up     conf 0.50      9 ms  applied']);
   assert.equal(main.agentButton.disabled, true);
 
   main.frame('agent', { run: 1, status: 'ended', ok: true });
   assert.equal(main.agentButton.disabled, false);
-  assert.deepEqual(main.listTexts().slice(0, 2).map((text) => text.slice(0, 7)), ['tick 20', 'tick 10']);
+  assert.deepEqual(main.listTexts().slice(0, 2).map((text) => text.slice(0, 11)), ['tick     20', 'tick     10']);
 });
 
 test('main.js: an invalid agent or decision frame changes neither the list nor the button', async () => {
@@ -725,7 +725,7 @@ test('seam: real SSE agent and decision frames drive the view newest first until
   const texts = lineTexts(view);
   assert.ok(sent.length >= 1);
   assert.equal(texts.length, sent.length);
-  const ticks = texts.map((text) => Number(/^tick (\d+)/.exec(text)[1]));
+  const ticks = texts.map((text) => Number(/^tick +(\d+)/.exec(text)[1]));
   assert.deepEqual(ticks, sent.toSorted((a, b) => b.seq - a.seq).map((entry) => entry.tick));
   assert.equal(isStartEnabled(view), true);
   assert.ok(!frames.some((frame) => frame.data.includes(dummyKey)));
