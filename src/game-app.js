@@ -30,7 +30,11 @@ function pathOf(url) {
   return url.split('?')[0];
 }
 
-export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset, agent }) {
+function toRestState({ poison, ...restState }) {
+  return restState;
+}
+
+export function createGameApp({ tickMs, random, poisonRandom, clock, log = () => {}, readAsset, agent }) {
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
   let bestScore = 0;
@@ -69,7 +73,7 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
   }
 
   function onTick() {
-    const next = tick(state, { random });
+    const next = tick(state, { random, poisonRandom });
     if (next.tick !== state.tick) {
       state = next;
       recordBestScore();
@@ -93,7 +97,7 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
     }
     const result = changeDirection(requested.direction);
     if (result.ok) {
-      sendJson(response, 200, result.state);
+      sendJson(response, 200, toRestState(result.state));
     } else {
       sendJson(response, DIRECTION_FAILURE_STATUS[result.reason], { error: result.reason });
     }
@@ -102,11 +106,11 @@ export function createGameApp({ tickMs, random, clock, log = () => {}, readAsset
   function handleRequest(request, response) {
     const path = pathOf(request.url);
     if (request.method === 'GET' && path === '/api/state') {
-      sendJson(response, 200, state);
+      sendJson(response, 200, toRestState(state));
     } else if (request.method === 'GET' && path === '/api/events') {
       stream.add(response, state, bestScore);
     } else if (request.method === 'POST' && path === '/api/game') {
-      sendJson(response, 200, startNewGame());
+      sendJson(response, 200, toRestState(startNewGame()));
     } else if (request.method === 'POST' && path === '/api/direction') {
       handleDirectionRequest(request, response);
     } else if (request.method === 'POST' && path === '/api/agent' && runner) {

@@ -32,7 +32,7 @@ import {
 } from '/agent-view.js';
 
 const BOARD_PIXELS = GRID_SIZE * CELL_SIZE;
-const COLORS = { board: '#1b2430', grid: '#2a3646', mouse: '#e8a33d', head: '#7ddc7a', body: '#3fa34d' };
+const COLORS = { board: '#1b2430', grid: '#2a3646', mouse: '#e8a33d', poison: '#e04848', head: '#7ddc7a', body: '#3fa34d' };
 
 const canvas = document.getElementById('board');
 const context = canvas.getContext('2d');

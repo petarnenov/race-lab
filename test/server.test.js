@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -10,6 +11,7 @@ import { main } from '../src/server.js';
 const HOST = '127.0.0.1';
 const TEST_OPTIONS = { timeout: 10_000 };
 const LISTEN_WAIT_MS = 8_000;
+const STREAM_WAIT_LIMIT_MS = 3_000;
 const SERVER_PATH = fileURLToPath(new URL('../src/server.js', import.meta.url));
 
 function manualClock() {
@@ -94,6 +96,73 @@ test('main reports a port that is already in use with a fixed message', TEST_OPT
     assert.deepEqual(clock.cleared, ['handle-1']);
   } finally {
     await new Promise((resolve) => blocker.close(resolve));
+  }
+});
+
+function postGameRequest(port) {
+  return new Promise((resolve, reject) => {
+    const request = http.request({ host: HOST, port, method: 'POST', path: '/api/game', agent: false });
+    request.on('error', reject);
+    request.on('response', (response) => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode));
+    });
+    request.end();
+  });
+}
+
+function streamText(port) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ host: HOST, port, path: '/api/events', agent: false });
+    request.on('error', reject);
+    request.on('response', (response) => {
+      const stream = { text: '', destroy: () => request.destroy() };
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        stream.text += chunk;
+      });
+      response.on('error', () => {});
+      stream.waitFor = (needle) =>
+        new Promise((resolveWait, rejectWait) => {
+          const deadline = setTimeout(() => {
+            response.off('data', check);
+            rejectWait(new Error(`stream never carried ${needle}`));
+          }, STREAM_WAIT_LIMIT_MS);
+          function check() {
+            if (stream.text.includes(needle)) {
+              clearTimeout(deadline);
+              response.off('data', check);
+              resolveWait(stream.text);
+            }
+          }
+          response.on('data', check);
+          check();
+        });
+      resolve(stream);
+    });
+  });
+}
+
+test('main passes an injected poisonRandom to the game so the stream shows a poison after ticks', TEST_OPTIONS, async () => {
+  const clock = manualClock();
+  const log = recordingLog();
+  const poisonValues = [0, 0];
+  const poisonRandom = () => poisonValues.shift();
+
+  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, poisonRandom, clock });
+  const stream = await streamText(result.port);
+
+  try {
+    assert.equal(result.ok, true);
+    await stream.waitFor('event: mouse\ndata: {"tick":0,"x":0,"y":0,"poison":null}\n\n');
+    assert.equal(await postGameRequest(result.port), 200);
+    clock.intervals[0].fn();
+    const text = await stream.waitFor('"tick":1,"x":0,"y":0,"poison":{"x":1,"y":0}}');
+    assert.equal(text.includes('"ticksLeft"'), false);
+    assert.deepEqual(poisonValues, []);
+  } finally {
+    stream.destroy();
+    await result.app?.close();
   }
 });
 

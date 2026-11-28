@@ -621,6 +621,31 @@ test('AC3: the life starts when tick 0 arrives after the POST response, and the 
   assertCounts(result.summary, { applied: 1 });
 });
 
+test('B6: mouse frames that carry a poison and a game over by poison are played as a normal life', TEST_OPTIONS, async (t) => {
+  const poison = { x: 15, y: 2 };
+  const game = await startFakeGame(t, {
+    game: ({ fake, response }) => {
+      fake.write(tickText(0, { mouse: { poison: null } }));
+      sendJson(response, 200);
+    },
+  });
+  const jev = createFakeJev({ answer: () => ok('up') });
+  const run = playRun({ gameUrl: game.url, lives: 1, jev });
+  await game.until(() => game.directions().length === 1);
+
+  await game.write(tickText(1, { mouse: { poison } }));
+  await game.until(() => game.directions().length === 2);
+  await game.write(tickText(2, { status: 'over', score: 2, mouse: { poison } }));
+  const result = await run;
+
+  assert.equal(result.ok, true);
+  assert.equal(result.reason, undefined);
+  assert.deepEqual(result.summary.scores, [2]);
+  assert.equal(jev.calls.length, 2);
+  assert.equal(game.count('POST /api/game'), 1);
+  assertCounts(result.summary, { applied: 2 });
+});
+
 test('AC3: frames of an earlier game read before the life starts (over, or running after tick 0) are ignored', TEST_OPTIONS, async (t) => {
   const stale = overText(7, 9) + tickText(5);
   const game = await startManualGame(t, { events: openStreamWith(stale) });

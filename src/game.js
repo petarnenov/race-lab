@@ -1,4 +1,8 @@
 export const GRID_SIZE = 20;
+export const POISON_CHANCE = 0.05;
+export const POISON_LIFETIME = 30;
+const POISON_MIN_DISTANCE = 3;
+
 export const DIRECTIONS = Object.freeze(['up', 'down', 'left', 'right']);
 
 const DELTAS = Object.freeze({
@@ -37,15 +41,24 @@ function copyCells(cells) {
   return cells.map((cell) => ({ ...cell }));
 }
 
-function copyState(state) {
-  return { ...state, snake: copyCells(state.snake), mouse: { ...state.mouse } };
+function copyPoison(poison) {
+  return poison ? { ...poison } : null;
 }
 
-function freeCells(snake) {
+function copyState(state) {
+  return {
+    ...state,
+    snake: copyCells(state.snake),
+    mouse: { ...state.mouse },
+    poison: copyPoison(state.poison),
+  };
+}
+
+function cellsOutside(occupied) {
   const cells = [];
   for (let y = 0; y < GRID_SIZE; y += 1) {
     for (let x = 0; x < GRID_SIZE; x += 1) {
-      if (!snake.some((segment) => sameCell(segment, { x, y }))) {
+      if (!occupied.some((cell) => sameCell(cell, { x, y }))) {
         cells.push({ x, y });
       }
     }
@@ -53,14 +66,21 @@ function freeCells(snake) {
   return cells;
 }
 
-// Returns a free cell chosen by `random`, or null when the snake covers the grid.
-function drawFreeCell(snake, random) {
-  const value = random();
+function readUnitInterval(source, name) {
+  const value = source();
   if (!Number.isFinite(value) || value < 0 || value >= 1) {
-    throw new RangeError('random must return a finite number in [0, 1)');
+    throw new RangeError(`${name} must return a finite number in [0, 1)`);
   }
-  const free = freeCells(snake);
-  return free.length === 0 ? null : free[Math.floor(value * free.length)];
+  return value;
+}
+
+function pickByValue(cells, value) {
+  return cells.length === 0 ? null : cells[Math.floor(value * cells.length)];
+}
+
+// Returns a free cell chosen by `random`, or null when `occupied` covers the grid.
+function drawFreeCell(occupied, random) {
+  return pickByValue(cellsOutside(occupied), readUnitInterval(random, 'random'));
 }
 
 export function createGame({ random } = {}) {
@@ -73,6 +93,7 @@ export function createGame({ random } = {}) {
     direction: 'right',
     snake,
     mouse: drawFreeCell(snake, random),
+    poison: null,
   };
 }
 
@@ -94,9 +115,10 @@ function endGame(state) {
 
 function eatMouse(state, newHead, random) {
   const snake = [newHead, ...copyCells(state.snake)];
-  const mouse = drawFreeCell(snake, random);
+  const occupied = state.poison ? [...snake, state.poison] : snake;
+  const mouse = drawFreeCell(occupied, random);
   return {
-    ...state,
+    ...copyState(state),
     tick: state.tick + 1,
     score: state.score + 1,
     snake,
@@ -113,13 +135,12 @@ function moveSnake(state, newHead) {
   };
 }
 
-export function tick(state, { random } = {}) {
-  requireRandom(random);
-  if (state.status !== 'running') {
-    return copyState(state);
-  }
+function advance(state, random) {
   const newHead = moveCell(state.snake[0], state.direction);
   if (!isInsideGrid(newHead)) {
+    return endGame(state);
+  }
+  if (state.poison && sameCell(newHead, state.poison)) {
     return endGame(state);
   }
   if (sameCell(newHead, state.mouse)) {
@@ -130,6 +151,48 @@ export function tick(state, { random } = {}) {
     return endGame(state);
   }
   return moveSnake(state, newHead);
+}
+
+function chebyshevDistance(a, b) {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+function poisonCandidates(state) {
+  const head = state.snake[0];
+  return cellsOutside([...state.snake, state.mouse]).filter(
+    (cell) => chebyshevDistance(cell, head) >= POISON_MIN_DISTANCE,
+  );
+}
+
+function spawnPoison(state, poisonRandom) {
+  if (typeof poisonRandom !== 'function') {
+    return state;
+  }
+  if (readUnitInterval(poisonRandom, 'poisonRandom') >= POISON_CHANCE) {
+    return state;
+  }
+  const cell = pickByValue(poisonCandidates(state), readUnitInterval(poisonRandom, 'poisonRandom'));
+  return cell === null ? state : { ...state, poison: { ...cell, ticksLeft: POISON_LIFETIME } };
+}
+
+function agePoison(state) {
+  const ticksLeft = state.poison.ticksLeft - 1;
+  return { ...state, poison: ticksLeft > 0 ? { ...state.poison, ticksLeft } : null };
+}
+
+function updatePoison(previous, next, poisonRandom) {
+  if (next.status !== 'running') {
+    return next;
+  }
+  return previous.poison ? agePoison(next) : spawnPoison(next, poisonRandom);
+}
+
+export function tick(state, { random, poisonRandom } = {}) {
+  requireRandom(random);
+  if (state.status !== 'running') {
+    return copyState(state);
+  }
+  return updatePoison(state, advance(state, random), poisonRandom);
 }
 
 export function changeDirection(state, direction) {

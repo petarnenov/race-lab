@@ -26,6 +26,7 @@ export async function main({
   env,
   log,
   random = Math.random,
+  poisonRandom = Math.random,
   clock = { setInterval, clearInterval },
 }) {
   const configResult = readConfig(env);
@@ -35,7 +36,7 @@ export async function main({
   }
   const { tickMs, port } = configResult.config;
   const agent = (collaborators) => createAgentRunner({ env, ...collaborators });
-  const app = createGameApp({ tickMs, random, clock, log, agent });
+  const app = createGameApp({ tickMs, random, poisonRandom, clock, log, agent });
   const outcome = await listen(app, port);
   if (!outcome.listening) {
     log(`Could not listen on port ${port}`);
