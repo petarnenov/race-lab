@@ -34,10 +34,20 @@ function toRestState({ poison, ...restState }) {
   return restState;
 }
 
-export function createGameApp({ tickMs, random, poisonRandom, clock, log = () => {}, readAsset, agent }) {
+export function createGameApp({
+  tickMs,
+  random,
+  poisonRandom,
+  clock,
+  log = () => {},
+  readAsset,
+  agent,
+  initialBestScore = 0,
+  bestScoreStore = null,
+}) {
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
-  let bestScore = 0;
+  let bestScore = initialBestScore;
   const stream = createEventStream({ log });
   const runner =
     typeof agent === 'function'
@@ -73,7 +83,10 @@ export function createGameApp({ tickMs, random, poisonRandom, clock, log = () =>
   }
 
   function recordBestScore() {
-    bestScore = Math.max(bestScore, state.score);
+    if (state.score > bestScore) {
+      bestScore = state.score;
+      bestScoreStore?.save(bestScore);
+    }
   }
 
   function onTick() {
@@ -151,6 +164,7 @@ export function createGameApp({ tickMs, random, poisonRandom, clock, log = () =>
     clock.clearInterval(intervalHandle);
     stream.endAll();
     await runner?.settled();
+    await bestScoreStore?.settled();
     await new Promise((resolve) => {
       server.close(() => resolve());
     });

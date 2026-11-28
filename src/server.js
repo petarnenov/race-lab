@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from './config.js';
 import { createAgentRunner } from './agent-runner.js';
+import { createBestScoreStore } from './best-score-store.js';
 import { createGameApp } from './game-app.js';
 
 const HOST = '127.0.0.1';
@@ -28,15 +29,18 @@ export async function main({
   random = Math.random,
   poisonRandom = Math.random,
   clock = { setInterval, clearInterval },
+  openBestScoreStore = (path) => createBestScoreStore({ path, log }),
 }) {
   const configResult = readConfig(env);
   if (!configResult.ok) {
     log(CONFIG_ERROR_MESSAGES[configResult.reason]);
     return { ok: false };
   }
-  const { tickMs, port } = configResult.config;
+  const { tickMs, port, bestScoreFile } = configResult.config;
+  const bestScoreStore = openBestScoreStore(bestScoreFile);
+  const initialBestScore = await bestScoreStore.load();
   const agent = (collaborators) => createAgentRunner({ env, ...collaborators });
-  const app = createGameApp({ tickMs, random, poisonRandom, clock, log, agent });
+  const app = createGameApp({ tickMs, random, poisonRandom, clock, log, agent, initialBestScore, bestScoreStore });
   const outcome = await listen(app, port);
   if (!outcome.listening) {
     log(`Could not listen on port ${port}`);

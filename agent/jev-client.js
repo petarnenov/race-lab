@@ -13,13 +13,16 @@ const INSTRUCTIONS =
   'without losing the life. snakeParts lists every part of the snake as "x,y dx,dy", the ' +
   'head first and the tail last; dx,dy is the offset from the head, dx the columns to the ' +
   'right (negative means left) and dy the rows down (negative means up). mouseFromHead gives ' +
-  'where the mouse is from the head in the same terms. The moves field gives each direction: ' +
-  'result free is safe, wall and body end the life, trap leads into an area closed by the ' +
+  'where the mouse is from the head in the same terms. poison is the cell of the red ' +
+  'poisonous mouse, null when there is none, and poisonFromHead gives where it is from the ' +
+  'head in the same terms; eating it ends the life. The moves field gives each direction: ' +
+  'result free is safe, wall and body end the life, poison means the move enters the ' +
+  'poisonous mouse and ends the life, trap leads into an area closed by the ' +
   'body and smaller than the snake, where the snake bites itself later, and reverse is ' +
   'ignored; reachableCells is the number of cells the head can still reach after the move. ' +
   'Choose the move with result free and closer true that has the smallest distanceToMouse. ' +
   'If no free move is closer, choose the free move with the smallest distanceToMouse. Never ' +
-  'choose wall, body or trap.';
+  'choose wall, body, poison or trap.';
 const CRITERIA = Object.freeze({
   up: 'Move the snake one cell up: y decreases, x stays the same.',
   down: 'Move the snake one cell down: y increases, x stays the same.',

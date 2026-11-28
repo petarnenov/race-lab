@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { readConfig } from '../src/config.js';
 
@@ -35,4 +37,16 @@ test('PORT defaults to 3000, accepts 0 and rejects invalid values', () => {
   for (const PORT of invalid) {
     assert.deepEqual(readConfig({ PORT }), { ok: false, reason: 'invalid-port' }, PORT);
   }
+});
+
+test('BEST_SCORE_FILE defaults to .race-lab/best-score.json under the repository root', () => {
+  const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
+  const expected = join(repositoryRoot, '.race-lab', 'best-score.json');
+
+  assert.equal(readConfig({}).config.bestScoreFile, expected);
+  assert.equal(readConfig({ BEST_SCORE_FILE: '' }).config.bestScoreFile, expected);
+});
+
+test('BEST_SCORE_FILE overrides the best score file location', () => {
+  assert.equal(readConfig({ BEST_SCORE_FILE: '/var/lib/race-lab/best.json' }).config.bestScoreFile, '/var/lib/race-lab/best.json');
 });
