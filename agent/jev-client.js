@@ -8,7 +8,13 @@ const KEY_VARIABLE = 'JEV_MAF_LAB';
 const ENDPOINT_PATH = '/v1/systemone';
 const MAX_TIMEOUT_MS = 2147483647;
 
-const INSTRUCTIONS = "Choose the snake's next move.";
+const INSTRUCTIONS =
+  "Choose the snake's next move. The objective is to eat the mouse as often as possible " +
+  'without losing the life: move the head toward the mouse and never move into a wall or ' +
+  "into the snake's own body. The moves field of the state gives the result of each " +
+  'direction: free is safe, wall and body end the life, reverse is ignored. Choose a free ' +
+  'direction that brings the head closer to the mouse; if no free direction does, choose ' +
+  'any free direction.';
 const CRITERIA = Object.freeze({
   up: 'Move the snake one cell up: y decreases, x stays the same.',
   down: 'Move the snake one cell down: y increases, x stays the same.',

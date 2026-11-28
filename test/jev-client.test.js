@@ -122,6 +122,34 @@ test('sends one choice request with the four directions and the bearer key', asy
   assert.deepEqual(Object.keys(request.body.questions), ['direction']);
 });
 
+// AC1 (A4)
+
+const OBJECTIVE_INSTRUCTIONS =
+  "Choose the snake's next move. The objective is to eat the mouse as often as possible " +
+  'without losing the life: move the head toward the mouse and never move into a wall or ' +
+  "into the snake's own body. The moves field of the state gives the result of each " +
+  'direction: free is safe, wall and body end the life, reverse is ignored. Choose a free ' +
+  'direction that brings the head closer to the mouse; if no free direction does, choose ' +
+  'any free direction.';
+
+const MOVE_CRITERIA = {
+  up: 'Move the snake one cell up: y decreases, x stays the same.',
+  down: 'Move the snake one cell down: y increases, x stays the same.',
+  left: 'Move the snake one cell left: x decreases, y stays the same.',
+  right: 'Move the snake one cell right: x increases, y stays the same.',
+};
+
+test("the question states the objective: reach the mouse and avoid walls and the snake's body", async (t) => {
+  const server = await startFakeServer(t, sendJson(200, validAnswer('down')));
+
+  await resultOf(clientFor(server.baseUrl));
+
+  assert.equal(server.requests.length, 1);
+  assert.deepEqual(server.requests[0].body.questions, {
+    direction: { type: 'choice', instructions: OBJECTIVE_INSTRUCTIONS, criteria: MOVE_CRITERIA },
+  });
+});
+
 test('uses the default base URL, model and manual redirects without any network', async () => {
   const { fetch, calls } = recordingFetch(() => jsonResponse(validAnswer('up')));
   const client = createJevClient({ env: { JEV_MAF_LAB: FAKE_KEY }, fetch });
