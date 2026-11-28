@@ -190,7 +190,16 @@ const STUBBED_GLOBALS = ['document', 'window', 'EventSource'];
 
 function fakeContext() {
   const noop = () => {};
-  return { fillRect: noop, clearRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop };
+  const context = {
+    fills: [],
+    fillRect: (x, y, width, height) => context.fills.push({ fillStyle: context.fillStyle, x, y, width, height }),
+    clearRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    stroke: noop,
+  };
+  return context;
 }
 
 function fakeElement(context) {
@@ -466,12 +475,55 @@ test('main.js: snake and mouse frames still draw the status and score, and Start
     ],
     bestScore: 5,
   });
-  main.frame('mouse', { tick: 4, x: 7, y: 7 });
+  main.frame('mouse', { tick: 4, x: 7, y: 7, poison: null });
   await main.clickStart();
 
   assert.equal(score.textContent, 'Score: 3');
   assert.equal(status.textContent, 'Running');
   assert.deepEqual(calls.map((call) => call.path), ['/api/game']);
+});
+
+const POISON_COLOR = '#e04848';
+const MOUSE_COLOR = '#e8a33d';
+const POISON_TEST_SNAKE = {
+  tick: 4,
+  status: 'running',
+  score: 3,
+  direction: 'right',
+  segments: [
+    { x: 5, y: 5 },
+    { x: 4, y: 5 },
+  ],
+  bestScore: 5,
+};
+
+test('main.js: a mouse frame with a poison draws the mouse and a #e04848 cell at the poison', async () => {
+  const main = await loadMain(recordingFetch(() => jsonAnswer(200, {})).fetch);
+  const context = main.page.element('board').getContext();
+
+  main.frame('snake', POISON_TEST_SNAKE);
+  const before = context.fills.length;
+  main.frame('mouse', { tick: 4, x: 7, y: 7, poison: { x: 3, y: 4 } });
+
+  const redrawn = context.fills.slice(before);
+  const poisonCells = redrawn.filter((fill) => fill.fillStyle === POISON_COLOR);
+  const mouseCells = redrawn.filter((fill) => fill.fillStyle === MOUSE_COLOR);
+  assert.deepEqual(poisonCells, [{ fillStyle: POISON_COLOR, x: 60, y: 80, width: 20, height: 20 }]);
+  assert.deepEqual(mouseCells, [{ fillStyle: MOUSE_COLOR, x: 140, y: 140, width: 20, height: 20 }]);
+});
+
+test('main.js: a mouse frame with a null poison draws no #e04848 cell after the poison is cleared', async () => {
+  const main = await loadMain(recordingFetch(() => jsonAnswer(200, {})).fetch);
+  const context = main.page.element('board').getContext();
+  main.frame('snake', POISON_TEST_SNAKE);
+  main.frame('mouse', { tick: 4, x: 7, y: 7, poison: { x: 3, y: 4 } });
+
+  const before = context.fills.length;
+  main.frame('mouse', { tick: 5, x: 7, y: 7, poison: null });
+
+  const redrawn = context.fills.slice(before);
+  assert.ok(redrawn.length > 0);
+  assert.equal(redrawn.some((fill) => fill.fillStyle === POISON_COLOR), false);
 });
 
 test('main.js renders Max Score: n from a snake frame into #best', async () => {

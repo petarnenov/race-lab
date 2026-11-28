@@ -2,6 +2,10 @@ function formatFrame(name, data) {
   return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
+function poisonCell(poison) {
+  return poison ? { x: poison.x, y: poison.y } : null;
+}
+
 function formatState(state, bestScore) {
   const snake = formatFrame('snake', {
     tick: state.tick,
@@ -15,6 +19,7 @@ function formatState(state, bestScore) {
     tick: state.tick,
     x: state.mouse.x,
     y: state.mouse.y,
+    poison: poisonCell(state.poison),
   });
   return snake + mouse;
 }

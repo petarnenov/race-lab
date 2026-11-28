@@ -264,7 +264,7 @@ test('POST /api/game sends the new game on the stream at tick 0', TEST_OPTIONS, 
 
   assert.deepEqual(frames.slice(2), [
     { event: 'snake', data: { tick: 0, status: 'running', score: 0, direction: 'right', segments: START_SNAKE, bestScore: 0 } },
-    { event: 'mouse', data: { tick: 0, x: 0, y: 0 } },
+    { event: 'mouse', data: { tick: 0, x: 0, y: 0, poison: null } },
   ]);
 });
 
@@ -302,7 +302,7 @@ test('a direction change appears in the next snake event and moves the head that
       bestScore: 0,
     },
   });
-  assert.deepEqual(frames[3], { event: 'mouse', data: { tick: 1, x: 0, y: 0 } });
+  assert.deepEqual(frames[3], { event: 'mouse', data: { tick: 1, x: 0, y: 0, poison: null } });
 });
 
 test('POST /api/direction ignores a query string', TEST_OPTIONS, async (t) => {
@@ -416,7 +416,7 @@ test('a complete game played through the API alone eats a mouse and ends at a wa
     segments: finalState.snake,
     bestScore: 1,
   });
-  assert.deepEqual(frames[29], { event: 'mouse', data: { tick: 13, x: 0, y: 0 } });
+  assert.deepEqual(frames[29], { event: 'mouse', data: { tick: 13, x: 0, y: 0, poison: null } });
   assert.equal(random.calls, 3);
 });
 
@@ -548,5 +548,5 @@ test('a direction change sends no stream frame of its own', TEST_OPTIONS, async 
   assert.equal(frames[6].event, 'snake');
   assert.equal(frames[6].data.tick, 2);
   assert.equal(frames[6].data.direction, 'up');
-  assert.deepEqual(frames[7], { event: 'mouse', data: { tick: 2, x: 0, y: 0 } });
+  assert.deepEqual(frames[7], { event: 'mouse', data: { tick: 2, x: 0, y: 0, poison: null } });
 });

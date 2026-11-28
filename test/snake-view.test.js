@@ -28,7 +28,7 @@ function snakeData(overrides = {}) {
 }
 
 function mouseData(overrides = {}) {
-  return JSON.stringify({ tick: 0, x: 13, y: 7, ...overrides });
+  return JSON.stringify({ tick: 0, x: 13, y: 7, poison: null, ...overrides });
 }
 
 function viewAfter(snakeText, mouseText) {
@@ -127,6 +127,13 @@ const INVALID_MOUSE_DATA = [
   { name: 'a negative y', text: mouseData({ y: -1 }) },
   { name: 'a fractional x', text: mouseData({ x: 1.5 }) },
   { name: 'a string y', text: mouseData({ y: '3' }) },
+  { name: 'a missing poison', text: JSON.stringify({ tick: 0, x: 13, y: 7 }) },
+  { name: 'a string poison', text: mouseData({ poison: '3,4' }) },
+  { name: 'a poison without y', text: mouseData({ poison: { x: 3 } }) },
+  { name: 'a poison without x', text: mouseData({ poison: { y: 3 } }) },
+  { name: 'a fractional poison x', text: mouseData({ poison: { x: 1.5, y: 3 } }) },
+  { name: 'a poison y past the grid', text: mouseData({ poison: { x: 3, y: 20 } }) },
+  { name: 'a numeric poison', text: mouseData({ poison: 7 }) },
 ];
 
 test('invalid frames leave the view unchanged', TEST_OPTIONS, () => {
@@ -146,6 +153,45 @@ test('invalid frames leave the view unchanged', TEST_OPTIONS, () => {
   }
 
   assert.deepEqual(view, snapshot);
+});
+
+test('parseMouseData returns the poison cell without extra fields, or null', TEST_OPTIONS, () => {
+  const withPoison = parseMouseData(mouseData({ tick: 6, poison: { x: 2, y: 19, ticksLeft: 9 } }));
+  const without = parseMouseData(mouseData({ tick: 6 }));
+
+  assert.deepEqual(withPoison, { ok: true, frame: { tick: 6, x: 13, y: 7, poison: { x: 2, y: 19 } } });
+  assert.deepEqual(without, { ok: true, frame: { tick: 6, x: 13, y: 7, poison: null } });
+});
+
+test('initialView has no poison', TEST_OPTIONS, () => {
+  assert.equal(initialView().poison, null);
+});
+
+test('applyMouse sets the poison and a later null frame clears it', TEST_OPTIONS, () => {
+  const set = applyMouse(initialView(), parseMouseData(mouseData({ poison: { x: 3, y: 4 } })).frame);
+  const cleared = applyMouse(set, parseMouseData(mouseData({ tick: 1, poison: null })).frame);
+
+  assert.deepEqual(set.poison, { x: 3, y: 4 });
+  assert.equal(cleared.poison, null);
+  assert.deepEqual(cleared.mouse, { x: 13, y: 7 });
+});
+
+test('cellsToDraw includes a poison cell at its pixel position and none when the poison is null', TEST_OPTIONS, () => {
+  const withPoison = viewAfter(snakeData(), mouseData({ poison: { x: 3, y: 4 } }));
+  const withoutPoison = viewAfter(snakeData(), mouseData());
+
+  assert.deepEqual(cellsToDraw(withPoison), [
+    { kind: 'mouse', x: 260, y: 140, size: 20 },
+    { kind: 'poison', x: 60, y: 80, size: 20 },
+    { kind: 'head', x: 200, y: 200, size: 20 },
+    { kind: 'body', x: 180, y: 200, size: 20 },
+    { kind: 'body', x: 160, y: 200, size: 20 },
+  ]);
+  assert.equal(cellsToDraw(withoutPoison).some((cell) => cell.kind === 'poison'), false);
+  assert.deepEqual(cellsToDraw(applyMouse(initialView(), parseMouseData(mouseData({ poison: { x: 0, y: 0 } })).frame)), [
+    { kind: 'mouse', x: 260, y: 140, size: 20 },
+    { kind: 'poison', x: 0, y: 0, size: 20 },
+  ]);
 });
 
 test('a tick-0 frame after a higher tick replaces the view', TEST_OPTIONS, () => {

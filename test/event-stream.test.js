@@ -16,6 +16,7 @@ const STATE = {
     { x: 3, y: 5 },
   ],
   mouse: { x: 7, y: 8 },
+  poison: null,
 };
 
 function fakeResponse() {
@@ -40,7 +41,7 @@ function fakeResponse() {
 const SNAKE_FRAME =
   'event: snake\ndata: {"tick":3,"status":"running","score":1,"direction":"right",' +
   '"segments":[{"x":4,"y":5},{"x":3,"y":5}],"bestScore":5}\n\n';
-const MOUSE_FRAME = 'event: mouse\ndata: {"tick":3,"x":7,"y":8}\n\n';
+const MOUSE_FRAME = 'event: mouse\ndata: {"tick":3,"x":7,"y":8,"poison":null}\n\n';
 
 test('broadcast writes a snake frame then a mouse frame in SSE format', () => {
   const stream = createEventStream();
@@ -62,7 +63,7 @@ test('broadcast writes a snake frame then a mouse frame in SSE format', () => {
   const sent = response.writes.join('').slice((SNAKE_FRAME + MOUSE_FRAME).length);
   assert.equal(
     sent,
-    SNAKE_FRAME.replace('"tick":3', '"tick":4') + 'event: mouse\ndata: {"tick":4,"x":1,"y":2}\n\n',
+    SNAKE_FRAME.replace('"tick":3', '"tick":4') + 'event: mouse\ndata: {"tick":4,"x":1,"y":2,"poison":null}\n\n',
   );
   assert.equal(stream.size(), 1);
 });

@@ -169,9 +169,9 @@ async function untilClientCount(app, expected) {
   assert.fail(`stream client count did not reach ${expected} in ${MAX_YIELD_TURNS} turns`);
 }
 
-async function startFixture(t, { random = () => 0, tickMs = 150 } = {}) {
+async function startFixture(t, { random = () => 0, poisonRandom, tickMs = 150 } = {}) {
   const clock = manualClock();
-  const app = createGameApp({ tickMs, random, clock });
+  const app = createGameApp({ tickMs, random, poisonRandom, clock });
   const clients = [];
   const sockets = new Set();
   app.server.on('connection', (socket) => {
@@ -201,8 +201,8 @@ function snakeFrame(tick, status, score, segments, bestScore) {
   return { event: 'snake', data: { tick, status, score, direction: 'right', segments, bestScore } };
 }
 
-function mouseFrame(tick, x, y) {
-  return { event: 'mouse', data: { tick, x, y } };
+function mouseFrame(tick, x, y, poison = null) {
+  return { event: 'mouse', data: { tick, x, y, poison } };
 }
 
 test('GET /api/state returns the current game as the contract\'s JSON', TEST_OPTIONS, async (t) => {
@@ -224,8 +224,10 @@ test('GET /api/state returns the current game as the contract\'s JSON', TEST_OPT
 
   app.startNewGame();
   const running = await getState(port);
+  const { poison, ...stateWithoutPoison } = app.getState();
   assert.equal(running.status, 'running');
-  assert.deepEqual(running, app.getState());
+  assert.equal(poison, null);
+  assert.deepEqual(running, stateWithoutPoison);
 });
 
 test('GET /api/state ignores a query string', TEST_OPTIONS, async (t) => {
@@ -260,7 +262,8 @@ test('every tick of a running game sends one snake and one mouse event with the 
     const frames = await client.waitForFrames(2 * (tickNumber + 1));
     const [snake, mouse] = frames.slice(-2);
     assert.deepEqual(Object.keys(snake.data), ['tick', 'status', 'score', 'direction', 'segments', 'bestScore']);
-    assert.deepEqual(Object.keys(mouse.data), ['tick', 'x', 'y']);
+    assert.deepEqual(Object.keys(mouse.data), ['tick', 'x', 'y', 'poison']);
+    assert.equal(mouse.data.poison, null);
     assert.equal(snake.event, 'snake');
     assert.equal(mouse.event, 'mouse');
     assert.equal(snake.data.tick, tickNumber);
@@ -655,4 +658,119 @@ test('the POST /api/game answer carries no bestScore key after a game has scored
   const answered = JSON.parse(reply.body);
   assert.equal(answered.score, 0);
   assert.equal(Object.hasOwn(answered, 'bestScore'), false);
+});
+
+// ================================================================ B6: poisonous mouse
+
+const CHANCE_HIT = 0;
+// Index of (14, 10) among the valid poison cells after the first tick of the default game (mouse on (0, 0)).
+const POISON_AT_14_10 = 198.5 / 374;
+const FIRST_VALID_POISON_CELL = { x: 1, y: 0 };
+
+function mouseFramesOf(frames) {
+  return frames.filter((frame) => frame.event === 'mouse');
+}
+
+function postDirection(port, direction) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({ direction });
+    const request = http.request({
+      host: HOST,
+      port,
+      method: 'POST',
+      path: '/api/direction',
+      agent: false,
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    });
+    request.on('error', reject);
+    request.on('response', (response) => {
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        text += chunk;
+      });
+      response.on('end', () => resolve({ status: response.statusCode, body: text }));
+    });
+    request.end(body);
+  });
+}
+
+test('the mouse event carries the poison as {x, y} without ticksLeft once a poison spawns', TEST_OPTIONS, async (t) => {
+  const poisonRandom = scriptedRandom([CHANCE_HIT, 0]);
+  const { app, clock, connect } = await startFixture(t, { poisonRandom });
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  clock.tick();
+  const frames = await client.waitForFrames(4);
+
+  assert.deepEqual(frames[1], mouseFrame(0, 0, 0, null));
+  assert.deepEqual(frames[3], mouseFrame(1, 0, 0, FIRST_VALID_POISON_CELL));
+  assert.deepEqual(Object.keys(frames[3].data.poison), ['x', 'y']);
+  assert.equal(app.getState().poison.ticksLeft, 30);
+  assert.equal(poisonRandom.calls, 2);
+});
+
+test('the over frame after a poison death is sent once with the poison still shown', TEST_OPTIONS, async (t) => {
+  const poisonRandom = scriptedRandom([CHANCE_HIT, POISON_AT_14_10]);
+  const { app, clock, connect } = await startFixture(t, { poisonRandom });
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  for (let tickNumber = 1; tickNumber <= 4; tickNumber += 1) {
+    clock.tick();
+  }
+  assert.deepEqual(app.getState().poison, { x: 14, y: 10, ticksLeft: 28 });
+  clock.tick();
+  clock.tick();
+  app.startNewGame();
+  const frames = await client.waitForFrames(12);
+
+  const overFrames = snakeFramesOf(frames).filter((frame) => frame.data.status === 'over');
+  assert.equal(overFrames.length, 1);
+  assert.equal(overFrames[0].data.tick, 4);
+  assert.equal(overFrames[0].data.score, 0);
+  assert.deepEqual(overFrames[0].data.segments[0], { x: 13, y: 10 });
+  const mouseFrames = mouseFramesOf(frames);
+  assert.deepEqual(mouseFrames[4], mouseFrame(4, 0, 0, { x: 14, y: 10 }));
+  assert.deepEqual(frames.slice(10), [snakeFrame(0, 'running', 0, START_SNAKE, 0), mouseFrame(0, 0, 0, null)]);
+});
+
+test('GET /api/state, POST /api/direction and POST /api/game answers have no poison key while a poison exists', TEST_OPTIONS, async (t) => {
+  const poisonRandom = scriptedRandom([CHANCE_HIT, 0]);
+  const { app, clock, port } = await startFixture(t, { poisonRandom });
+  app.startNewGame();
+  clock.tick();
+  assert.notEqual(app.getState().poison, null);
+
+  const state = await getState(port);
+  const direction = await postDirection(port, 'up');
+  const restart = await requestText(port, { method: 'POST', path: '/api/game' });
+
+  assert.equal(Object.hasOwn(state, 'poison'), false);
+  assert.deepEqual(Object.keys(state), ['status', 'tick', 'score', 'direction', 'snake', 'mouse']);
+  assert.equal(direction.status, 200);
+  assert.equal(Object.hasOwn(JSON.parse(direction.body), 'poison'), false);
+  assert.equal(JSON.parse(direction.body).direction, 'up');
+  assert.equal(restart.status, 200);
+  assert.equal(Object.hasOwn(JSON.parse(restart.body), 'poison'), false);
+  assert.deepEqual(Object.keys(JSON.parse(restart.body)), ['status', 'tick', 'score', 'direction', 'snake', 'mouse']);
+});
+
+test('without poisonRandom the app never shows a poison on the stream or in its state', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect } = await startFixture(t);
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  for (let tickNumber = 1; tickNumber <= 5; tickNumber += 1) {
+    clock.tick();
+  }
+  const frames = await client.waitForFrames(12);
+
+  assert.equal(mouseFramesOf(frames).length, 6);
+  assert.deepEqual(mouseFramesOf(frames).map((frame) => frame.data.poison), [null, null, null, null, null, null]);
+  assert.equal(app.getState().poison, null);
 });

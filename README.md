@@ -62,7 +62,7 @@ Other methods on `/api/agent/stop` answer 404 `{"error":"not-found"}`.
 
 `npm start` reads `JEV_MAF_LAB`, `LIVES`, `JEV_BASE_URL`, `JEV_MODEL` and `JEV_TIMEOUT_MS` for this route, with the meaning and defaults of the table above, and ignores `GAME_URL`.
 
-Two named events on `GET /api/events` report the run. The `mouse` event is unchanged; the `snake` event ends with `bestScore` (see Best score below).
+Two named events on `GET /api/events` report the run. The `mouse` event ends with `poison` (see Poisonous mouse below); the `snake` event ends with `bestScore` (see Best score below).
 
 - `agent` at the start: `{"run":n,"status":"started","lives":L}`.
 - `decision`, once per decision: `{"run":n,"seq":k,"life":l,"tick":t,"direction":d,"confidence":c,"latencyMs":m,"outcome":o}`.
@@ -87,3 +87,14 @@ Notes:
 - It is 0 before any game has scored, never falls when a new game starts, and resets when the server restarts.
 - The page shows it as "Max Score".
 - It differs from the `best` field of the agent end event, which is the best score of one run.
+
+## Poisonous mouse
+
+A red poisonous mouse can appear while a game is running.
+
+- The `mouse` event on `GET /api/events` ends with `poison`: `{"x":x,"y":y}` for the poisonous mouse, or `null` when there is none. The field is always present. It carries no remaining lifetime. The normal mouse fields (`tick`, `x`, `y`) are unchanged.
+- Death rule: when the snake's head enters the poison cell, the game ends, as if the head had hit a wall. The score and the normal mouse do not change.
+- Distance: a poisonous mouse appears only at least 3 cells from the snake's head, measured as the larger of the horizontal and vertical distance (exactly 3 is allowed), and never on the snake or on the normal mouse. A normal mouse is never placed on the poison cell.
+- Chance and lifetime: there is at most one poisonous mouse. On each running tick with none present, one appears with a 5 % chance. It disappears after 30 ticks; nothing new appears on the tick it disappears. It does not age or appear while the game is ready or over.
+- `GET /api/state`, `POST /api/game` and `POST /api/direction` do not carry the poison; their answers are unchanged.
+- The agent player ignores the `poison` field: the state and question it sends to Jev are unchanged.

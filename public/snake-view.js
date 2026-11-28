@@ -73,7 +73,13 @@ function isSnakeFrame(data) {
 }
 
 function isMouseFrame(data) {
-  return isCount(data.tick) && isGridCoordinate(data.x) && isGridCoordinate(data.y);
+  return (
+    isCount(data.tick) &&
+    isGridCoordinate(data.x) &&
+    isGridCoordinate(data.y) &&
+    Object.hasOwn(data, 'poison') &&
+    (data.poison === null || isCell(data.poison))
+  );
 }
 
 export function parseSnakeData(text) {
@@ -100,11 +106,12 @@ export function parseMouseData(text) {
   if (data === null || !isMouseFrame(data)) {
     return { ok: false };
   }
-  return { ok: true, frame: { tick: data.tick, x: data.x, y: data.y } };
+  const poison = data.poison === null ? null : { x: data.poison.x, y: data.poison.y };
+  return { ok: true, frame: { tick: data.tick, x: data.x, y: data.y, poison } };
 }
 
 export function initialView() {
-  return { connected: false, status: null, score: 0, bestScore: 0, tick: 0, segments: [], mouse: null };
+  return { connected: false, status: null, score: 0, bestScore: 0, tick: 0, segments: [], mouse: null, poison: null };
 }
 
 export function applySnake(view, frame) {
@@ -120,7 +127,7 @@ export function applySnake(view, frame) {
 }
 
 export function applyMouse(view, frame) {
-  return { ...view, connected: true, mouse: { x: frame.x, y: frame.y } };
+  return { ...view, connected: true, mouse: { x: frame.x, y: frame.y }, poison: frame.poison };
 }
 
 export function markDisconnected(view) {
@@ -154,6 +161,9 @@ export function cellsToDraw(view) {
   const cells = [];
   if (view.mouse !== null) {
     cells.push(cellAt('mouse', view.mouse));
+  }
+  if (view.poison !== null) {
+    cells.push(cellAt('poison', view.poison));
   }
   view.segments.forEach((segment, index) => {
     cells.push(cellAt(index === 0 ? 'head' : 'body', segment));
