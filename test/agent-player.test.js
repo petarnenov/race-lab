@@ -435,7 +435,10 @@ test('AC1: the state sent to Jev equals the game state of that tick as streamed'
   assert.ok(snapshots.length > 1);
   snapshots.forEach((snapshot, index) => {
     const { state } = jev.calls[index];
-    assert.deepEqual(state.snake, snapshot.snake);
+    assert.deepEqual(
+      [state.snakeLength, state.snakeParts],
+      [snapshot.snake.length, snapshot.snake.map(({ x, y }) => `${x},${y} ${x - snapshot.snake[0].x},${y - snapshot.snake[0].y}`)],
+    );
     assert.deepEqual(state.mouse, snapshot.mouse);
     assert.equal(state.direction, snapshot.direction);
     assert.equal(state.score, snapshot.score);
@@ -461,7 +464,7 @@ test('AC1: positions come only from the stream, so a stream that differs from an
   await game.write(overText(2, 2));
   await run;
 
-  assert.deepEqual(jev.calls[1].state.snake, segments);
+  assert.deepEqual([jev.calls[1].state.snakeLength, jev.calls[1].state.snakeParts], [3, ['5,5 0,0', '4,5 -1,0', '3,5 -2,0']]);
   assert.deepEqual(jev.calls[1].state.mouse, { x: 17, y: 2 });
   assert.equal(jev.calls[1].state.score, 2);
   assert.equal(game.count('GET /api/state'), 0);
@@ -478,9 +481,9 @@ test('AC2: each running tick asks Jev once and the game direction follows the sc
   answers.forEach((answer, index) => {
     assert.equal(jev.calls[index + 1].state.direction, answer, `direction after answer ${index}`);
   });
-  assert.deepEqual(jev.calls[1].state.snake[0], { x: 10, y: 9 });
-  assert.deepEqual(jev.calls[2].state.snake[0], { x: 10, y: 8 });
-  assert.deepEqual(jev.calls[3].state.snake[0], { x: 11, y: 8 });
+  assert.equal(jev.calls[1].state.snakeParts[0], '10,9 0,0');
+  assert.equal(jev.calls[2].state.snakeParts[0], '10,8 0,0');
+  assert.equal(jev.calls[3].state.snakeParts[0], '11,8 0,0');
   assertCounts(result.summary, { applied: jev.calls.length });
 });
 
@@ -1417,7 +1420,7 @@ test('AC2: the real Jev client sends one request per tick to /v1/systemone with 
     assert.equal(request.method, 'POST');
     assert.equal(request.path, '/v1/systemone');
     assert.equal(request.headers.authorization, `Bearer ${FAKE_KEY}`);
-    assert.deepEqual(JSON.parse(request.body).state.snake, SNAKE);
+    assert.deepEqual(JSON.parse(request.body).state.snakeParts, ['10,10 0,0', '9,10 -1,0', '8,10 -2,0']);
   }
   assert.deepEqual(game.directions(), ['up', 'up', 'up']);
 });
