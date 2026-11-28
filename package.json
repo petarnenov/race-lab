@@ -1,0 +1,12 @@
+{
+  "name": "race-lab",
+  "type": "module",
+  "engines": {
+    "node": ">=22.8"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=85"
+  }
+}
