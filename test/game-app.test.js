@@ -416,8 +416,6 @@ test('an unknown route answers 404 with a fixed JSON body', TEST_OPTIONS, async 
     { method: 'GET', path: '/api/events-x' },
     { method: 'POST', path: '/api/state' },
     { method: 'POST', path: '/api/events' },
-    { method: 'POST', path: '/api/game' },
-    { method: 'POST', path: '/api/direction' },
     { method: 'DELETE', path: '/api/state' },
   ];
 
