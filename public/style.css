@@ -1,0 +1,38 @@
+body {
+  margin: 0;
+  background: #10151c;
+  color: #e6edf3;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  width: 400px;
+  margin: 2rem auto;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+}
+
+.hud {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+canvas {
+  display: block;
+  width: 400px;
+  height: 400px;
+  border: 1px solid #2a3646;
+}
+
+#notice {
+  min-height: 1.5rem;
+  color: #ff9d8a;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+}
