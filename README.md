@@ -83,8 +83,10 @@ Notes:
 
 ## Best score
 
-- Every `snake` frame on `GET /api/events` ends with `bestScore`: the highest score of any game, human or agent, since the server started.
-- It is 0 before any game has scored, never falls when a new game starts, and resets when the server restarts.
+- Every `snake` frame on `GET /api/events` ends with `bestScore`: the highest score of any game, human or agent.
+- It is 0 before any game has scored, never falls when a new game starts, and survives a server restart.
+- The server keeps it in `.race-lab/best-score.json` under the repository root (ignored by git). Set `BEST_SCORE_FILE` to use another file.
+- The file is read once when the server starts and written only when the best score rises. A missing, unreadable or invalid file starts from 0 and logs one line; a failed write is logged and the game goes on with the value in memory.
 - The page shows it as "Max Score".
 - It differs from the `best` field of the agent end event, which is the best score of one run.
 

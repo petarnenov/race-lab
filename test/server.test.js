@@ -5,7 +5,11 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import { createBestScoreStore } from '../src/best-score-store.js';
 import { main } from '../src/server.js';
 
 const HOST = '127.0.0.1';
@@ -29,6 +33,24 @@ function manualClock() {
   return clock;
 }
 
+function memoryBestScoreStore(initialBestScore = 0) {
+  const store = {
+    openedPaths: [],
+    saved: [],
+    load: async () => initialBestScore,
+    save: (bestScore) => store.saved.push(bestScore),
+    settled: async () => {},
+  };
+  return store;
+}
+
+function openMemoryStore(store = memoryBestScoreStore()) {
+  return (path) => {
+    store.openedPaths.push(path);
+    return store;
+  };
+}
+
 function recordingLog() {
   const lines = [];
   const log = (line) => lines.push(line);
@@ -40,7 +62,7 @@ test('main schedules the tick with TICK_MS from the environment and logs the int
   const clock = manualClock();
   const log = recordingLog();
 
-  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, clock });
+  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
   try {
     assert.equal(result.ok, true);
@@ -58,7 +80,7 @@ test('main without TICK_MS schedules the tick every 500 ms', TEST_OPTIONS, async
   const clock = manualClock();
   const log = recordingLog();
 
-  const result = await main({ env: { PORT: '0' }, log, random: () => 0, clock });
+  const result = await main({ env: { PORT: '0' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
   try {
     assert.equal(result.ok, true);
@@ -74,7 +96,7 @@ test('main refuses to start with an invalid TICK_MS and logs a fixed message', T
   const clock = manualClock();
   const log = recordingLog();
 
-  const result = await main({ env: { PORT: '0', TICK_MS: 'fast' }, log, random: () => 0, clock });
+  const result = await main({ env: { PORT: '0', TICK_MS: 'fast' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
   assert.deepEqual(result, { ok: false });
   assert.deepEqual(log.lines, ['Invalid TICK_MS: expected a positive whole number of milliseconds']);
@@ -89,7 +111,7 @@ test('main reports a port that is already in use with a fixed message', TEST_OPT
   const log = recordingLog();
 
   try {
-    const result = await main({ env: { PORT: String(port) }, log, random: () => 0, clock });
+    const result = await main({ env: { PORT: String(port) }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
     assert.deepEqual(result, { ok: false });
     assert.deepEqual(log.lines, [`Could not listen on port ${port}`]);
@@ -149,7 +171,7 @@ test('main passes an injected poisonRandom to the game so the stream shows a poi
   const poisonValues = [0, 0];
   const poisonRandom = () => poisonValues.shift();
 
-  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, poisonRandom, clock });
+  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, poisonRandom, clock, openBestScoreStore: openMemoryStore() });
   const stream = await streamText(result.port);
 
   try {
@@ -189,9 +211,9 @@ function waitForListeningLine(child, readStderr) {
   });
 }
 
-async function runServerEntry(entryPath) {
+async function runServerEntry(entryPath, bestScoreFile) {
   const child = spawn(process.execPath, [entryPath], {
-    env: { ...process.env, PORT: '0', TICK_MS: '40' },
+    env: { ...process.env, PORT: '0', TICK_MS: '40', BEST_SCORE_FILE: bestScoreFile },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';
@@ -211,14 +233,77 @@ async function runServerEntry(entryPath) {
 
 const LISTENING_LINE = /^race-lab listening on http:\/\/127\.0\.0\.1:\d+ \(tick 40 ms\)$/;
 
-test('running node src/server.js directly starts the server and logs the tick interval', TEST_OPTIONS, async () => {
-  const line = await runServerEntry(SERVER_PATH);
+async function temporaryBestScoreFile(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'race-lab-best-score-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  return join(directory, 'best-score.json');
+}
+
+test('running node src/server.js directly starts the server and logs the tick interval', TEST_OPTIONS, async (t) => {
+  const line = await runServerEntry(SERVER_PATH, await temporaryBestScoreFile(t));
 
   assert.match(line, LISTENING_LINE);
 });
 
-test('running node src/server without the extension starts the server and logs the tick interval', TEST_OPTIONS, async () => {
-  const line = await runServerEntry(SERVER_PATH.replace(/\.js$/, ''));
+test('running node src/server without the extension starts the server and logs the tick interval', TEST_OPTIONS, async (t) => {
+  const line = await runServerEntry(SERVER_PATH.replace(/\.js$/, ''), await temporaryBestScoreFile(t));
 
   assert.match(line, LISTENING_LINE);
+});
+
+// ================================================================ B7: the best score survives a restart
+
+test('main opens the store at BEST_SCORE_FILE and the first frame carries the loaded best score', TEST_OPTIONS, async () => {
+  const store = memoryBestScoreStore(7);
+  const env = { PORT: '0', BEST_SCORE_FILE: '/stores/best.json' };
+
+  const result = await main({ env, log: recordingLog(), random: () => 0, clock: manualClock(), openBestScoreStore: openMemoryStore(store) });
+  const stream = await streamText(result.port);
+
+  try {
+    assert.deepEqual(store.openedPaths, ['/stores/best.json']);
+    await stream.waitFor('"bestScore":7}');
+    assert.deepEqual(store.saved, []);
+  } finally {
+    stream.destroy();
+    await result.app?.close();
+  }
+});
+
+test('main with a missing best score file logs the fixed line before listening and starts from 0', TEST_OPTIONS, async (t) => {
+  const log = recordingLog();
+  const env = { PORT: '0', BEST_SCORE_FILE: await temporaryBestScoreFile(t) };
+
+  const result = await main({ env, log, random: () => 0, clock: manualClock() });
+  const stream = await streamText(result.port);
+
+  try {
+    assert.equal(result.ok, true);
+    assert.deepEqual(log.lines, [
+      'Best score file not found; starting from 0',
+      `race-lab listening on http://${HOST}:${result.port} (tick 500 ms)`,
+    ]);
+    await stream.waitFor('"bestScore":0}');
+  } finally {
+    stream.destroy();
+    await result.app?.close();
+  }
+});
+
+test('main on a BEST_SCORE_FILE saved by an earlier server starts from that best score', TEST_OPTIONS, async (t) => {
+  const bestScoreFile = await temporaryBestScoreFile(t);
+  const earlierStore = createBestScoreStore({ path: bestScoreFile, log: () => {} });
+  earlierStore.save(4);
+  await earlierStore.settled();
+
+  const result = await main({ env: { PORT: '0', BEST_SCORE_FILE: bestScoreFile }, log: recordingLog(), random: () => 0, clock: manualClock() });
+  const stream = await streamText(result.port);
+
+  try {
+    await stream.waitFor('"bestScore":4}');
+    assert.deepEqual(JSON.parse(await readFile(bestScoreFile, 'utf8')), { bestScore: 4 });
+  } finally {
+    stream.destroy();
+    await result.app?.close();
+  }
 });
