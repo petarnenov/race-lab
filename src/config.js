@@ -1,4 +1,7 @@
+import { fileURLToPath } from 'node:url';
+
 const DEFAULT_TICK_MS = 500;
+const DEFAULT_BEST_SCORE_FILE = fileURLToPath(new URL('../.race-lab/best-score.json', import.meta.url));
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65535;
 
@@ -33,5 +36,6 @@ export function readConfig(env) {
   if (port === null) {
     return { ok: false, reason: 'invalid-port' };
   }
-  return { ok: true, config: { tickMs, port } };
+  const bestScoreFile = isAbsent(env.BEST_SCORE_FILE) ? DEFAULT_BEST_SCORE_FILE : env.BEST_SCORE_FILE;
+  return { ok: true, config: { tickMs, port, bestScoreFile } };
 }

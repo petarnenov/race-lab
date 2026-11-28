@@ -169,9 +169,9 @@ async function untilClientCount(app, expected) {
   assert.fail(`stream client count did not reach ${expected} in ${MAX_YIELD_TURNS} turns`);
 }
 
-async function startFixture(t, { random = () => 0, poisonRandom, tickMs = 150 } = {}) {
+async function startFixture(t, { random = () => 0, poisonRandom, tickMs = 150, initialBestScore, bestScoreStore } = {}) {
   const clock = manualClock();
-  const app = createGameApp({ tickMs, random, poisonRandom, clock });
+  const app = createGameApp({ tickMs, random, poisonRandom, clock, initialBestScore, bestScoreStore });
   const clients = [];
   const sockets = new Set();
   app.server.on('connection', (socket) => {
@@ -773,4 +773,66 @@ test('without poisonRandom the app never shows a poison on the stream or in its 
   assert.equal(mouseFramesOf(frames).length, 6);
   assert.deepEqual(mouseFramesOf(frames).map((frame) => frame.data.poison), [null, null, null, null, null, null]);
   assert.equal(app.getState().poison, null);
+});
+
+// ================================================================ B7: persisted best score
+
+function recordingBestScoreStore() {
+  const store = { saved: [], settledCalls: 0 };
+  store.save = (bestScore) => store.saved.push(bestScore);
+  store.settled = async () => {
+    store.settledCalls += 1;
+  };
+  return store;
+}
+
+test('the first frame carries initialBestScore and a lower game score keeps it without a save', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([FIRST_FREE_CELL, MOUSE_AT_12_10, FIRST_FREE_CELL]);
+  const bestScoreStore = recordingBestScoreStore();
+  const { app, clock, connect } = await startFixture(t, { random, initialBestScore: 5, bestScoreStore });
+  const client = await connect();
+  const [firstSnake] = snakeFramesOf(await client.waitForFrames(2));
+  assert.equal(bestScoreOf(firstSnake), 5);
+
+  app.startNewGame();
+  clock.tick();
+  clock.tick();
+  const frames = await client.waitForFrames(4 * 2);
+
+  assert.equal(app.getState().score, 1);
+  assert.deepEqual(snakeFramesOf(frames).map(bestScoreOf), [5, 5, 5, 5]);
+  assert.deepEqual(bestScoreStore.saved, []);
+});
+
+test('the store saves only when the best score rises, never for repeated or lower scores', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([
+    FIRST_FREE_CELL,
+    MOUSE_AT_11_10,
+    MOUSE_AT_12_10_AFTER_ONE_EAT,
+    FIRST_FREE_CELL,
+    MOUSE_AT_11_10,
+    FIRST_FREE_CELL,
+  ]);
+  const bestScoreStore = recordingBestScoreStore();
+  const { app, clock } = await startFixture(t, { random, bestScoreStore });
+  app.startNewGame();
+  clock.tick();
+  clock.tick();
+  assert.equal(app.getState().score, 2);
+
+  app.startNewGame();
+  clock.tick();
+  assert.equal(app.getState().score, 1);
+
+  assert.deepEqual(bestScoreStore.saved, [1, 2]);
+});
+
+test('close waits for the best score store to settle', TEST_OPTIONS, async () => {
+  const bestScoreStore = recordingBestScoreStore();
+  const app = createGameApp({ tickMs: 150, random: () => 0, clock: manualClock(), bestScoreStore });
+  await new Promise((resolve) => app.server.listen(0, HOST, resolve));
+
+  await app.close();
+
+  assert.equal(bestScoreStore.settledCalls, 1);
 });
