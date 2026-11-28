@@ -1,0 +1,490 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+
+import { createGameApp } from '../src/game-app.js';
+
+const HOST = '127.0.0.1';
+const TEST_OPTIONS = { timeout: 10_000 };
+const NOT_FOUND_BODY = '{"error":"not-found"}';
+const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
+const MAX_YIELD_TURNS = 1000;
+const START_SNAKE = [
+  { x: 10, y: 10 },
+  { x: 9, y: 10 },
+  { x: 8, y: 10 },
+];
+
+function manualClock() {
+  const clock = {
+    intervals: [],
+    cleared: [],
+    setInterval(fn, ms) {
+      clock.intervals.push({ fn, ms });
+      return `handle-${clock.intervals.length}`;
+    },
+    clearInterval(handle) {
+      clock.cleared.push(handle);
+    },
+    tick() {
+      clock.intervals[0].fn();
+    },
+  };
+  return clock;
+}
+
+function scriptedRandom(values) {
+  const random = () => {
+    const value = values[random.calls];
+    random.calls += 1;
+    return value;
+  };
+  random.calls = 0;
+  return random;
+}
+
+function parseFrame(block) {
+  const lines = block.split('\n');
+  const eventLine = lines.find((line) => line.startsWith('event: '));
+  const dataLine = lines.find((line) => line.startsWith('data: '));
+  return { event: eventLine.slice('event: '.length), data: JSON.parse(dataLine.slice('data: '.length)) };
+}
+
+function createFrameReader(request, response) {
+  const frames = [];
+  let waiters = [];
+  let buffer = '';
+  let isClosed = false;
+  let resolveClosed;
+  const closed = new Promise((resolve) => {
+    resolveClosed = resolve;
+  });
+
+  function settleWaiters() {
+    const pending = waiters;
+    waiters = [];
+    for (const waiter of pending) {
+      if (frames.length >= waiter.count) {
+        waiter.resolve(frames.slice(0, waiter.count));
+      } else if (isClosed) {
+        waiter.reject(new Error(`stream closed after ${frames.length} of ${waiter.count} frames`));
+      } else {
+        waiters.push(waiter);
+      }
+    }
+  }
+
+  response.setEncoding('utf8');
+  response.on('data', (chunk) => {
+    buffer += chunk;
+    const blocks = buffer.split('\n\n');
+    buffer = blocks.pop();
+    frames.push(...blocks.map(parseFrame));
+    settleWaiters();
+  });
+  response.on('error', () => {});
+  response.on('close', () => {
+    isClosed = true;
+    resolveClosed();
+    settleWaiters();
+  });
+
+  return {
+    response,
+    frames,
+    closed,
+    waitForFrames: (count) =>
+      new Promise((resolve, reject) => {
+        waiters.push({ count, resolve, reject });
+        settleWaiters();
+      }),
+    destroy: () => request.destroy(),
+  };
+}
+
+function openStream(port) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ host: HOST, port, path: '/api/events', agent: false });
+    request.on('error', reject);
+    request.on('response', (response) => resolve(createFrameReader(request, response)));
+  });
+}
+
+function requestText(port, { method = 'GET', path }) {
+  return new Promise((resolve, reject) => {
+    const request = http.request({ host: HOST, port, method, path, agent: false });
+    request.on('error', reject);
+    request.on('response', (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        body += chunk;
+      });
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body }));
+      response.on('error', reject);
+    });
+    request.end();
+  });
+}
+
+async function getState(port, path = '/api/state') {
+  const reply = await requestText(port, { path });
+  assert.equal(reply.status, 200);
+  return JSON.parse(reply.body);
+}
+
+function rawExchange(port, requestText_) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: HOST, port });
+    let received = '';
+    socket.setEncoding('utf8');
+    socket.on('error', reject);
+    socket.on('connect', () => socket.write(requestText_));
+    socket.on('data', (chunk) => {
+      received += chunk;
+      const headEnd = received.indexOf('\r\n\r\n');
+      if (headEnd === -1) {
+        return;
+      }
+      const head = received.slice(0, headEnd);
+      const length = Number(/content-length: (\d+)/i.exec(head)?.[1]);
+      const body = received.slice(headEnd + 4);
+      if (body.length >= length) {
+        socket.destroy();
+        resolve({ status: Number(head.split(' ')[1]), body });
+      }
+    });
+    socket.on('close', () => reject(new Error('socket closed before a complete reply')));
+  });
+}
+
+async function untilClientCount(app, expected) {
+  for (let turn = 0; turn < MAX_YIELD_TURNS; turn += 1) {
+    if (app.streamClientCount() === expected) {
+      return;
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.fail(`stream client count did not reach ${expected} in ${MAX_YIELD_TURNS} turns`);
+}
+
+async function startFixture(t, { random = () => 0, tickMs = 150 } = {}) {
+  const clock = manualClock();
+  const app = createGameApp({ tickMs, random, clock });
+  const clients = [];
+  const sockets = new Set();
+  app.server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+  await new Promise((resolve) => app.server.listen(0, HOST, resolve));
+  t.after(async () => {
+    clients.forEach((client) => client.destroy());
+    sockets.forEach((socket) => socket.destroy());
+    await app.close();
+  });
+  const { port } = app.server.address();
+  return {
+    app,
+    clock,
+    port,
+    async connect() {
+      const client = await openStream(port);
+      clients.push(client);
+      return client;
+    },
+  };
+}
+
+function snakeFrame(tick, status, score, segments) {
+  return { event: 'snake', data: { tick, status, score, direction: 'right', segments } };
+}
+
+function mouseFrame(tick, x, y) {
+  return { event: 'mouse', data: { tick, x, y } };
+}
+
+test('GET /api/state returns the current game as the contract\'s JSON', TEST_OPTIONS, async (t) => {
+  const { port, app } = await startFixture(t);
+
+  const reply = await requestText(port, { path: '/api/state' });
+
+  assert.equal(reply.status, 200);
+  assert.equal(reply.headers['content-type'], JSON_CONTENT_TYPE);
+  assert.equal(Number(reply.headers['content-length']), Buffer.byteLength(reply.body));
+  assert.deepEqual(JSON.parse(reply.body), {
+    status: 'ready',
+    tick: 0,
+    score: 0,
+    direction: 'right',
+    snake: START_SNAKE,
+    mouse: { x: 0, y: 0 },
+  });
+
+  app.startNewGame();
+  const running = await getState(port);
+  assert.equal(running.status, 'running');
+  assert.deepEqual(running, app.getState());
+});
+
+test('GET /api/state ignores a query string', TEST_OPTIONS, async (t) => {
+  const { port } = await startFixture(t);
+
+  const plain = await requestText(port, { path: '/api/state' });
+  const withQuery = await requestText(port, { path: '/api/state?verbose=1&x=%' });
+
+  assert.equal(withQuery.status, 200);
+  assert.equal(withQuery.body, plain.body);
+});
+
+test('GET /api/events answers 200 text/event-stream and sends a snake and a mouse event on connect', TEST_OPTIONS, async (t) => {
+  const { connect } = await startFixture(t);
+
+  const client = await connect();
+  const frames = await client.waitForFrames(2);
+
+  assert.equal(client.response.statusCode, 200);
+  assert.equal(client.response.headers['content-type'], 'text/event-stream');
+  assert.deepEqual(frames, [snakeFrame(0, 'ready', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+});
+
+test('every tick of a running game sends one snake and one mouse event with the contract\'s fields', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect } = await startFixture(t);
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  for (let tickNumber = 1; tickNumber <= 3; tickNumber += 1) {
+    clock.tick();
+    const frames = await client.waitForFrames(2 * (tickNumber + 1));
+    const [snake, mouse] = frames.slice(-2);
+    assert.deepEqual(Object.keys(snake.data), ['tick', 'status', 'score', 'direction', 'segments']);
+    assert.deepEqual(Object.keys(mouse.data), ['tick', 'x', 'y']);
+    assert.equal(snake.event, 'snake');
+    assert.equal(mouse.event, 'mouse');
+    assert.equal(snake.data.tick, tickNumber);
+    assert.equal(snake.data.status, 'running');
+    assert.equal(snake.data.segments[0].x, 10 + tickNumber);
+    assert.equal(mouse.data.tick, tickNumber);
+  }
+  assert.equal(client.frames.length, 8);
+});
+
+test('the tick loop does not start a ready game and sends nothing while ready', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect } = await startFixture(t);
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  clock.tick();
+  clock.tick();
+  clock.tick();
+
+  assert.equal(app.getState().status, 'ready');
+  assert.equal(app.getState().tick, 0);
+  app.startNewGame();
+  const frames = await client.waitForFrames(4);
+  assert.deepEqual(frames.slice(2), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+});
+
+test('a finished game sends its final tick once and then nothing', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect } = await startFixture(t);
+  app.startNewGame();
+  const client = await connect();
+  for (let tickNumber = 1; tickNumber <= 10; tickNumber += 1) {
+    clock.tick();
+  }
+  await client.waitForFrames(22);
+  assert.equal(app.getState().status, 'over');
+
+  clock.tick();
+  clock.tick();
+  clock.tick();
+  app.startNewGame();
+  const frames = await client.waitForFrames(24);
+
+  const overFrames = frames.filter((frame) => frame.event === 'snake' && frame.data.status === 'over');
+  assert.equal(overFrames.length, 1);
+  assert.equal(overFrames[0].data.tick, 10);
+  assert.deepEqual(frames.slice(22), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+});
+
+test('stream positions equal /api/state for every tick of a scripted game that eats a mouse', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([0, 209.5 / 397, 0]);
+  const { app, clock, connect, port } = await startFixture(t, { random });
+  app.startNewGame();
+  const client = await connect();
+  const lastTick = 10;
+
+  for (let tickNumber = 0; tickNumber <= lastTick; tickNumber += 1) {
+    if (tickNumber > 0) {
+      clock.tick();
+    }
+    const frames = await client.waitForFrames(2 * (tickNumber + 1));
+    const [snake, mouse] = frames.slice(-2);
+    const state = await getState(port);
+
+    assert.equal(snake.event, 'snake');
+    assert.equal(mouse.event, 'mouse');
+    assert.equal(snake.data.tick, state.tick);
+    assert.equal(mouse.data.tick, state.tick);
+    assert.equal(snake.data.status, state.status);
+    assert.equal(snake.data.score, state.score);
+    assert.equal(snake.data.direction, state.direction);
+    assert.deepEqual(snake.data.segments, state.snake);
+    assert.deepEqual({ x: mouse.data.x, y: mouse.data.y }, state.mouse);
+    assert.equal(state.tick, tickNumber);
+    if (tickNumber >= 1 && tickNumber <= 9) {
+      assert.equal(state.snake[0].x, 10 + tickNumber);
+    }
+    if (tickNumber === 1) {
+      assert.deepEqual(state.mouse, { x: 12, y: 10 });
+    }
+    if (tickNumber >= 2 && tickNumber <= 9) {
+      assert.equal(state.score, 1);
+      assert.equal(state.snake.length, 4);
+      assert.deepEqual(state.mouse, { x: 0, y: 0 });
+    }
+  }
+
+  const final = await getState(port);
+  assert.equal(final.status, 'over');
+  assert.equal(final.tick, lastTick);
+  assert.equal(final.score, 1);
+  assert.equal(final.snake.length, 4);
+  assert.equal(random.calls, 3);
+});
+
+test('several stream clients receive the same events', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect } = await startFixture(t);
+  app.startNewGame();
+  const clients = [await connect(), await connect(), await connect()];
+  await untilClientCount(app, 3);
+
+  clock.tick();
+  clock.tick();
+  const received = await Promise.all(clients.map((client) => client.waitForFrames(6)));
+
+  assert.equal(received[0].length, 6);
+  assert.deepEqual(received[0].filter((frame) => frame.event === 'snake').map((frame) => frame.data.tick), [0, 1, 2]);
+  assert.deepEqual(received[1], received[0]);
+  assert.deepEqual(received[2], received[0]);
+});
+
+test('a disconnected client is dropped and the others and the game continue', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect, port } = await startFixture(t);
+  app.startNewGame();
+  const [stays, leaves, alsoStays] = [await connect(), await connect(), await connect()];
+  await Promise.all([stays, leaves, alsoStays].map((client) => client.waitForFrames(2)));
+  assert.equal(app.streamClientCount(), 3);
+
+  leaves.destroy();
+  await untilClientCount(app, 2);
+  clock.tick();
+
+  const [first, second] = await Promise.all([stays, alsoStays].map((client) => client.waitForFrames(4)));
+  assert.equal(first[2].data.tick, 1);
+  assert.deepEqual(second, first);
+  assert.equal(leaves.frames.length, 2);
+  assert.equal(app.getState().tick, 1);
+  assert.equal((await getState(port)).status, 'running');
+});
+
+test('a malformed request target answers 404 with a fixed body and the game and stream keep running', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect, port } = await startFixture(t);
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  const reply = await rawExchange(port, 'GET //[ HTTP/1.1\r\nHost: x\r\n\r\n');
+
+  assert.equal(reply.status, 404);
+  assert.equal(reply.body, NOT_FOUND_BODY);
+  clock.tick();
+  const frames = await client.waitForFrames(4);
+  assert.equal(frames[2].data.tick, 1);
+  assert.equal(app.streamClientCount(), 1);
+  assert.equal(app.getState().tick, 1);
+});
+
+test('an unknown route answers 404 with a fixed JSON body', TEST_OPTIONS, async (t) => {
+  const { app, port } = await startFixture(t);
+  const routes = [
+    { method: 'GET', path: '/' },
+    { method: 'GET', path: '/nope' },
+    { method: 'GET', path: '/api/state/' },
+    { method: 'GET', path: '/api/events-x' },
+    { method: 'POST', path: '/api/state' },
+    { method: 'POST', path: '/api/events' },
+    { method: 'POST', path: '/api/game' },
+    { method: 'POST', path: '/api/direction' },
+    { method: 'DELETE', path: '/api/state' },
+  ];
+
+  for (const route of routes) {
+    const reply = await requestText(port, route);
+    const label = `${route.method} ${route.path}`;
+    assert.equal(reply.status, 404, label);
+    assert.equal(reply.headers['content-type'], JSON_CONTENT_TYPE, label);
+    assert.equal(reply.body, NOT_FOUND_BODY, label);
+  }
+
+  assert.equal(app.getState().status, 'ready');
+  assert.equal(app.getState().tick, 0);
+  assert.equal(app.streamClientCount(), 0);
+});
+
+test('startNewGame starts a running game at tick 0 and broadcasts it, also as a restart', TEST_OPTIONS, async (t) => {
+  const random = scriptedRandom([0, 0, 209.5 / 397]);
+  const { app, clock, connect } = await startFixture(t, { random });
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  const started = app.startNewGame();
+
+  assert.equal(started.status, 'running');
+  assert.equal(started.tick, 0);
+  assert.equal(started.score, 0);
+  assert.deepEqual(app.getState(), started);
+  let frames = await client.waitForFrames(4);
+  assert.deepEqual(frames.slice(2), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 0, 0)]);
+
+  clock.tick();
+  clock.tick();
+  assert.equal(app.getState().tick, 2);
+  const restarted = app.startNewGame();
+
+  assert.equal(restarted.tick, 0);
+  assert.equal(restarted.status, 'running');
+  assert.deepEqual(restarted.snake, START_SNAKE);
+  frames = await client.waitForFrames(10);
+  assert.deepEqual(frames.slice(8), [snakeFrame(0, 'running', 0, START_SNAKE), mouseFrame(0, 12, 10)]);
+  assert.equal(random.calls, 3);
+});
+
+test('close stops the tick, ends the stream clients and closes the server', TEST_OPTIONS, async (t) => {
+  const { app, clock, connect } = await startFixture(t);
+  app.startNewGame();
+  const client = await connect();
+  await client.waitForFrames(2);
+
+  await app.close();
+
+  assert.deepEqual(clock.cleared, ['handle-1']);
+  await client.closed;
+  assert.equal(app.server.listening, false);
+  assert.equal(app.streamClientCount(), 0);
+  await app.close();
+});
+
+test('the app schedules its tick with the configured interval', () => {
+  for (const tickMs of [40, 150, 2500]) {
+    const clock = manualClock();
+
+    const app = createGameApp({ tickMs, random: () => 0, clock });
+
+    assert.equal(clock.intervals.length, 1);
+    assert.equal(clock.intervals[0].ms, tickMs);
+    assert.equal(app.getState().status, 'ready');
+  }
+});

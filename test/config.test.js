@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { readConfig } from '../src/config.js';
+
+test('TICK_MS sets the tick interval and its absence gives 150 ms', () => {
+  const cases = [
+    { env: {}, tickMs: 150 },
+    { env: { TICK_MS: '' }, tickMs: 150 },
+    { env: { TICK_MS: '40' }, tickMs: 40 },
+    { env: { TICK_MS: '1' }, tickMs: 1 },
+    { env: { TICK_MS: '2500' }, tickMs: 2500 },
+  ];
+  for (const { env, tickMs } of cases) {
+    const result = readConfig(env);
+    assert.equal(result.ok, true, JSON.stringify(env));
+    assert.equal(result.config.tickMs, tickMs, JSON.stringify(env));
+  }
+});
+
+test('an invalid TICK_MS is rejected as invalid-tick-ms', () => {
+  const invalid = ['0', '-5', '1.5', 'abc', '12ms', ' 40', '40 ', '007', '1e3', '0x10'];
+  for (const TICK_MS of invalid) {
+    assert.deepEqual(readConfig({ TICK_MS }), { ok: false, reason: 'invalid-tick-ms' }, TICK_MS);
+  }
+});
+
+test('PORT defaults to 3000, accepts 0 and rejects invalid values', () => {
+  assert.equal(readConfig({}).config.port, 3000);
+  assert.equal(readConfig({ PORT: '' }).config.port, 3000);
+  assert.equal(readConfig({ PORT: '0' }).config.port, 0);
+  assert.equal(readConfig({ PORT: '8080' }).config.port, 8080);
+  assert.equal(readConfig({ PORT: '65535' }).config.port, 65535);
+  const invalid = ['65536', '-1', '80.5', 'http', '8o80', ' 80'];
+  for (const PORT of invalid) {
+    assert.deepEqual(readConfig({ PORT }), { ok: false, reason: 'invalid-port' }, PORT);
+  }
+});
