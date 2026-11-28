@@ -1,0 +1,152 @@
+import { DIRECTIONS } from '../src/game.js';
+
+export const DEFAULT_BASE_URL = 'https://api.typesafe.ai';
+export const DEFAULT_MODEL = 'jev-latest';
+export const DEFAULT_TIMEOUT_MS = 1000;
+
+const KEY_VARIABLE = 'JEV_MAF_LAB';
+const ENDPOINT_PATH = '/v1/systemone';
+const MAX_TIMEOUT_MS = 2147483647;
+
+const INSTRUCTIONS = "Choose the snake's next move.";
+const CRITERIA = Object.freeze({
+  up: 'Move the snake one cell up: y decreases, x stays the same.',
+  down: 'Move the snake one cell down: y increases, x stays the same.',
+  left: 'Move the snake one cell left: x decreases, y stays the same.',
+  right: 'Move the snake one cell right: x increases, y stays the same.',
+});
+
+const failure = (reason) => ({ ok: false, reason });
+
+function isAbsoluteHttpUrl(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function validateOptions({ baseUrl, model, timeoutMs, fetch }) {
+  if (!isAbsoluteHttpUrl(baseUrl)) {
+    throw new TypeError('baseUrl must be an absolute http or https URL string');
+  }
+  if (typeof model !== 'string' || model === '') {
+    throw new TypeError('model must be a non-empty string');
+  }
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
+    throw new TypeError('timeoutMs must be an integer from 1 to 2147483647');
+  }
+  if (typeof fetch !== 'function') {
+    throw new TypeError('fetch must be a function');
+  }
+}
+
+function isPlainObject(value) {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function toChoiceResult(parsed) {
+  if (!isPlainObject(parsed)) return null;
+  const { model, answers, usage } = parsed;
+  if (typeof model !== 'string' || model === '') return null;
+  if (!isPlainObject(answers) || !isPlainObject(answers.direction)) return null;
+  const { type, choice, confidence } = answers.direction;
+  if (type !== 'choice') return null;
+  if (!Object.hasOwn(answers.direction, 'choice') || !DIRECTIONS.includes(choice)) return null;
+  if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return null;
+  if (!isPlainObject(usage)) return null;
+  if (!Number.isInteger(usage.input_tokens) || !Number.isInteger(usage.output_tokens)) {
+    return null;
+  }
+  return {
+    ok: true,
+    direction: choice,
+    confidence,
+    model,
+    usage: { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens },
+  };
+}
+
+function isSerializable(state) {
+  try {
+    return JSON.stringify(state) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+function buildBody(model, state) {
+  return JSON.stringify({
+    model,
+    state,
+    questions: {
+      direction: { type: 'choice', instructions: INSTRUCTIONS, criteria: CRITERIA },
+    },
+  });
+}
+
+async function discardBody(response) {
+  if (response.body === null) return;
+  try {
+    await response.body.cancel();
+  } catch {
+    // The status already decided the outcome; a failed cancel changes nothing.
+  }
+}
+
+function parseJson(text) {
+  try {
+    return { parsed: JSON.parse(text) };
+  } catch {
+    return null;
+  }
+}
+
+export function createJevClient({
+  env = process.env,
+  baseUrl = DEFAULT_BASE_URL,
+  model = DEFAULT_MODEL,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  fetch = globalThis.fetch,
+} = {}) {
+  validateOptions({ baseUrl, model, timeoutMs, fetch });
+  const url = baseUrl.replace(/\/+$/, '') + ENDPOINT_PATH;
+
+  function send(key, body, signal) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body,
+      redirect: 'manual',
+      signal,
+    });
+  }
+
+  async function chooseDirection(state) {
+    const key = env[KEY_VARIABLE];
+    if (typeof key !== 'string' || key === '') return failure('missing-key');
+    if (!isSerializable(state)) return failure('invalid-state');
+
+    const signal = AbortSignal.timeout(timeoutMs);
+    let text;
+    try {
+      const response = await send(key, buildBody(model, state), signal);
+      if (response.status < 200 || response.status > 299) {
+        await discardBody(response);
+        return { ok: false, reason: 'http-error', status: response.status };
+      }
+      text = await response.text();
+    } catch {
+      return failure(signal.aborted ? 'timeout' : 'network-error');
+    }
+
+    const json = parseJson(text);
+    return (json && toChoiceResult(json.parsed)) ?? failure('invalid-answer');
+  }
+
+  return { chooseDirection };
+}
