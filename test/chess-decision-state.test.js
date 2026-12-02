@@ -10,7 +10,29 @@ test('the question offers exactly the legal moves, keyed by UCI', () => {
   assert.equal(question.name, MOVE_QUESTION_NAME);
   assert.deepEqual(Object.keys(question.criteria), ['e2e4', 'g1f3']);
   assert.equal(question.criteria.g1f3, 'Play Nf3 (g1f3): the white knight moves from g1 to f3.');
-  assert.match(question.instructions, /^You play the white pieces in a game of chess under the standard FIDE Laws of Chess\./);
+  assert.match(question.instructions, /^You play the white pieces in a game of chess and your goal is to win it by checkmating/);
+});
+
+test('the instructions state the rules of chess and ask for strong moves that aim to win', () => {
+  const { instructions } = buildChessQuestion(chessFrame(), 'black').question;
+
+  assert.match(instructions, /^You play the black pieces/);
+  for (const rule of [/Rules \(FIDE Laws of Chess\)/, /en passant/, /promoted to a queen, rook, bishop or knight/, /Castling moves the king two squares/, /No move may leave or put the own king in check/, /stalemated, and the game is a draw/, /fifth time/, /75 moves/, /claim a draw/]) {
+    assert.match(instructions, rule);
+  }
+  for (const advice of [/Play the strongest move you can find, with the aim of winning the game/, /pawn 1, knight 3, bishop 3, rook 5, queen 9/, /not to stalemate the opponent/, /do not repeat positions/]) {
+    assert.match(instructions, advice);
+  }
+});
+
+test('the instructions require Jev to keep its pieces safe from capture', () => {
+  const { instructions } = buildChessQuestion(chessFrame(), 'white').question;
+
+  assert.match(instructions, /Protect your pieces as much as you can; this is a requirement\./);
+  assert.match(instructions, /Never move a piece to a square where the opponent can capture it for free/);
+  assert.match(instructions, /When one of your pieces is attacked, save it/);
+  assert.match(instructions, /Do not give check with a piece that the enemy king or another enemy piece can simply capture/);
+  assert.ok(instructions.indexOf('Protect your pieces') < instructions.indexOf('Play the strongest move'));
 });
 
 test('a move description names its capture, castling, promotion and check or mate', () => {

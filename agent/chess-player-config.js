@@ -4,7 +4,7 @@ import { readInteger, readJevBaseUrl, readJevModel } from './player-config.js';
 const DEFAULT_CHESS_TIMEOUT_MS = 15000;
 const MAX_TIMEOUT_MS = 60000;
 // The least time from a position to the agent's move in it, so that a person can follow the game.
-const DEFAULT_MOVE_DELAY_MS = 3000;
+const DEFAULT_MOVE_DELAY_MS = 1000;
 const MAX_MOVE_DELAY_MS = 60000;
 
 function readMoveDelayMs(value) {
