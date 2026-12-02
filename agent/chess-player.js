@@ -38,7 +38,8 @@ function isLegalMove(move) {
     move !== null &&
     [move.uci, move.san, move.piece, move.from, move.to].every(isText) &&
     typeof move.check === 'boolean' &&
-    typeof move.mate === 'boolean'
+    typeof move.mate === 'boolean' &&
+    Number.isInteger(move.repetitions)
   );
 }
 
@@ -87,6 +88,20 @@ function createTally() {
   };
 }
 
+function abortableSleep(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      resolve();
+    }, { once: true });
+  });
+}
+
 async function discardBody(response) {
   try {
     await response.body?.cancel();
@@ -102,6 +117,8 @@ function createChessRun({
   fetch = globalThis.fetch,
   onDecision = () => {},
   now = () => performance.now(),
+  sleep = abortableSleep,
+  moveDelayMs = 0,
   signal,
 }) {
   const tally = createTally();
@@ -112,6 +129,7 @@ function createChessRun({
   });
   let closed = false;
   let latest = null;
+  let latestAt = 0;
   let sawActiveGame = false;
   let asking = false;
   let askedCount = 0;
@@ -195,6 +213,12 @@ function createChessRun({
     return frame !== null && frame.status === 'active' && frame.turn === color && frame.seq !== playedSeq;
   }
 
+  // A move is played no sooner than moveDelayMs after its position arrived; Jev's thinking time counts.
+  async function waitForMoveTime(call) {
+    const remaining = moveDelayMs - (now() - call.positionAt);
+    if (remaining > 0) await sleep(remaining, controller.signal);
+  }
+
   async function settleAnswer(call, answer) {
     if (!answer.ok) {
       recordFailure(call, { ...answer, move: null, san: null, confidence: null }, answer.reason);
@@ -202,6 +226,8 @@ function createChessRun({
     }
     const legal = call.frame.legalMoves.find((move) => move.uci === answer.move);
     const decided = { ...answer, san: legal.san };
+    await waitForMoveTime(call);
+    if (closed) return;
     if (latest.seq !== call.frame.seq) {
       tally.countFailure();
       report(call, decided, 'late');
@@ -218,7 +244,7 @@ function createChessRun({
 
   async function ask(frame) {
     askedCount += 1;
-    const call = { seq: askedCount, frame, askedAt: now() };
+    const call = { seq: askedCount, frame, positionAt: latestAt, askedAt: now() };
     const { state, question } = buildChessQuestion(frame, color);
     let result;
     try {
@@ -247,6 +273,7 @@ function createChessRun({
   function handleChess(data) {
     if (!isChessFrame(data)) throw new RunFailure('bad-stream');
     latest = data;
+    latestAt = now();
     if (data.status === 'active') {
       sawActiveGame = true;
     } else if (sawActiveGame) {

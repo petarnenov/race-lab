@@ -24,6 +24,19 @@ function article(word) {
   return /^[aeiou]/.test(word) ? 'an' : 'a';
 }
 
+function timesText(count) {
+  return count === 1 ? 'once' : `${count} times`;
+}
+
+// The fifth appearance ends the game in a draw at once; from the third the player to move may claim one.
+function describeRepetition(earlier) {
+  const next = earlier + 1;
+  const parts = [`It repeats an earlier position: that position has been on the board ${timesText(earlier)}, and this move makes it ${timesText(next)}.`];
+  if (next >= 5) parts.push('That ends the game at once in a draw by fivefold repetition.');
+  else if (next >= 3) parts.push('The opponent may then claim a draw by threefold repetition.');
+  return parts.join(' ');
+}
+
 function describeMove(move, color) {
   const enemy = opponentOf(color);
   const parts = [`Play ${move.san} (${move.uci}): the ${color} ${move.piece} moves from ${move.from} to ${move.to}.`];
@@ -32,6 +45,7 @@ function describeMove(move, color) {
   if (move.promotion !== null) parts.push(`The pawn is promoted to ${article(move.promotion)} ${move.promotion}.`);
   if (move.mate) parts.push(`It checkmates the ${enemy} king and wins the game.`);
   else if (move.check) parts.push(`It gives check to the ${enemy} king.`);
+  if (move.repetitions > 0) parts.push(describeRepetition(move.repetitions));
   return parts.join(' ');
 }
 
@@ -44,7 +58,10 @@ function instructionsFor(color) {
     'uppercase letters are white pieces, lowercase letters are black pieces, a dot is an empty square; ' +
     'K king, Q queen, R rook, B bishop, N knight, P pawn), the FEN, the moves so far in standard ' +
     'algebraic notation and whether your king is in check. Keep your pieces safe, capture undefended ' +
-    'enemy pieces, and do not give away material without a reason.'
+    'enemy pieces, and do not give away material without a reason. A move described as repeating an earlier ' +
+    'position leads towards a draw by repetition, and the fifth appearance of a position ends the game in a ' +
+    'draw; do not repeat positions unless a draw is the best result you can get, and prefer a move that makes ' +
+    'progress.'
   );
 }
 
@@ -56,6 +73,7 @@ export function buildChessQuestion(frame, color) {
     fen: frame.fen,
     board: drawBoard(frame.board),
     inCheck: frame.inCheck,
+    repetitionCount: frame.repetitionCount,
     lastMove: frame.history.length === 0 ? null : frame.history[frame.history.length - 1],
     moves: numberedHistory(frame.history),
     legalMoves: frame.legalMoves.map((move) => move.san),

@@ -43,6 +43,7 @@ export function createChessAgentRunner({
       gameUrl: gameUrl(),
       color,
       jev: buildJev(config),
+      moveDelayMs: config.moveDelayMs,
       onDecision: (decision) => broadcastEvent('chess-decision', { run, ...decision }),
       signal,
     });

@@ -24,6 +24,10 @@ Run every command from the repository root.
 
 `npm start` runs `node src/server.js`. The server entry point is added together with the game server; until then the command exits with a "Cannot find module" error.
 
+## Logs
+
+`npm start` logs its startup lines and errors. With `TRACE_LOGS=1` it also logs every frame it streams (`stream out: ...`) and every Jev request and answer (`jev request: ...`, `jev response: ...`) of the snake and chess agents; without it these lines are not logged.
+
 ## Agent player
 
 The agent player plays the game against a running game server, asks Jev for every move and prints the score of each life with a summary. Start the game server first, then run from the repository root:
@@ -122,6 +126,7 @@ The Chess tab plays one game of chess under the FIDE Laws of Chess, without a cl
 | `CHESS_ENGINE_BIN` | `chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess` | Engine binary |
 | `CHESS_BOARD_DIR` | `chess-unity/Builds/WebGL/` | WebGL board served under `/chess/` |
 | `CHESS_JEV_TIMEOUT_MS` | `15000` | Time limit of one Jev request of a chess agent in milliseconds (1 to 60000) |
+| `CHESS_MOVE_DELAY_MS` | `3000` | Least time in milliseconds from a position to a chess agent's move in it, Jev's answer time included (0 to 60000; 0 plays at once) |
 
 ### Rules
 
@@ -134,7 +139,7 @@ All of the Laws of Chess that do not need a clock apply:
 
 ### API
 
-States are JSON objects. `GET /api/chess/events` sends the current state as a `chess` event on connect and then one `chess` event after every change. A state carries `seq`, `status` (`active` or `over`), `turn`, `fen`, `moveNumber`, `halfmoveClock`, `inCheck`, `board` (eight strings, rank 8 first, `.` for an empty square and FEN letters for the pieces), `lastMove`, `history` (SAN), `historyUci`, `legalMoves` (each with `uci`, `san`, `piece`, `from`, `to`, `capture`, `promotion`, `castle`, `check`, `mate`; empty when the game is over), `drawOffer`, `threefoldClaimable`, `fiftyMoveClaimable`, `result` (`1-0`, `0-1`, `1/2-1/2` or `null`) and `termination` (`checkmate`, `stalemate`, `insufficient-material`, `fivefold-repetition`, `seventy-five-move-rule`, `threefold-repetition`, `fifty-move-rule`, `resignation`, `agreement` or `null`).
+States are JSON objects. `GET /api/chess/events` sends the current state as a `chess` event on connect and then one `chess` event after every change. A state carries `seq`, `status` (`active` or `over`), `turn`, `fen`, `moveNumber`, `halfmoveClock`, `repetitionCount` (how many times the current position has been on the board), `inCheck`, `board` (eight strings, rank 8 first, `.` for an empty square and FEN letters for the pieces), `lastMove`, `history` (SAN), `historyUci`, `legalMoves` (each with `uci`, `san`, `piece`, `from`, `to`, `capture`, `promotion`, `castle`, `check`, `mate` and `repetitions`, the number of times the position after the move has already been on the board; empty when the game is over), `drawOffer`, `threefoldClaimable`, `fiftyMoveClaimable`, `result` (`1-0`, `0-1`, `1/2-1/2` or `null`) and `termination` (`checkmate`, `stalemate`, `insufficient-material`, `fivefold-repetition`, `seventy-five-move-rule`, `threefold-repetition`, `fifty-move-rule`, `resignation`, `agreement` or `null`).
 
 | Request | Body | Answer |
 | --- | --- | --- |
@@ -152,9 +157,9 @@ Refusals change nothing: 400 `invalid-body`, `invalid-color` or `invalid-move`; 
 
 One Jev agent can play each colour, so Jev can play against a person or against itself, one agent with the white pieces and one with the black pieces. The page has a Start and a Stop button per colour.
 
-- `POST /api/chess/agent` with `{"color":"white"}` starts an agent for that colour: 202 `{"run":n,"color":"white","status":"started"}`; 409 `agent-running` when that colour already has one; 503 `missing-key`, `invalid-jev-base-url` or `invalid-chess-jev-timeout-ms`; 400 `invalid-color`.
+- `POST /api/chess/agent` with `{"color":"white"}` starts an agent for that colour: 202 `{"run":n,"color":"white","status":"started"}`; 409 `agent-running` when that colour already has one; 503 `missing-key`, `invalid-jev-base-url`, `invalid-chess-jev-timeout-ms` or `invalid-chess-move-delay-ms`; 400 `invalid-color`.
 - `POST /api/chess/agent/stop` with `{"color":"white"}` stops it: 200 `{"run":n,"color":"white","status":"stopped"}` or 409 `agent-not-running`.
-- An agent does not restart the game. It plays the current game, or the next one when the current game is over, until that game ends. On every turn of its colour it asks Jev one choice question, `move`, whose criteria are the legal moves keyed by UCI with a plain description, and plays the answer with `POST /api/chess/move`. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `CHESS_JEV_TIMEOUT_MS`.
+- An agent does not restart the game. It plays the current game, or the next one when the current game is over, until that game ends. On every turn of its colour it asks Jev one choice question, `move`, whose criteria are the legal moves keyed by UCI with a plain description, and plays the answer with `POST /api/chess/move`, no sooner than `CHESS_MOVE_DELAY_MS` after the position arrived. A move back to an earlier position is described with how often that position has been on the board and whether it allows a draw claim or ends the game by fivefold repetition, and the instructions ask Jev not to repeat positions unless a draw is its best result. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL`, `CHESS_JEV_TIMEOUT_MS` and `CHESS_MOVE_DELAY_MS`.
 - When one position fails three times (a Jev failure, or a move the engine refused), the run ends with `no-move`.
 
 Events on `GET /api/chess/events`:

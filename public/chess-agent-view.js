@@ -6,6 +6,7 @@ export const CHESS_NOTICE_TEXT = Object.freeze({
   missingKey: 'The server has no Jev key',
   invalidJevBaseUrl: "The server's JEV_BASE_URL setting is invalid",
   invalidChessJevTimeoutMs: "The server's CHESS_JEV_TIMEOUT_MS setting is invalid",
+  invalidChessMoveDelayMs: "The server's CHESS_MOVE_DELAY_MS setting is invalid",
   engineUnavailable: 'The chess engine is not running',
   rejected: 'The server refused the request',
   unreachable: 'The server cannot be reached',
@@ -17,6 +18,7 @@ const NOTICE_BY_ERROR = new Map([
   ['missing-key', CHESS_NOTICE_TEXT.missingKey],
   ['invalid-jev-base-url', CHESS_NOTICE_TEXT.invalidJevBaseUrl],
   ['invalid-chess-jev-timeout-ms', CHESS_NOTICE_TEXT.invalidChessJevTimeoutMs],
+  ['invalid-chess-move-delay-ms', CHESS_NOTICE_TEXT.invalidChessMoveDelayMs],
   ['chess-engine-unavailable', CHESS_NOTICE_TEXT.engineUnavailable],
 ]);
 

@@ -101,6 +101,67 @@ test('on its turn the agent plays the move Jev chose and the run ends with the g
   assert.equal(jev.calls[0].question.name, 'move');
 });
 
+test('a move is held until the move delay has passed since its position arrived', TEST_OPTIONS, async () => {
+  const game = fakeGame();
+  const sleeps = [];
+  let release;
+  const { outcome } = start(game, scriptedJev([choose('e2e4')]), {
+    moveDelayMs: 1000,
+    sleep: (ms) => {
+      sleeps.push(ms);
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    },
+  });
+
+  game.send(chessFrame());
+  await waitFor(() => sleeps.length === 1);
+  assert.equal(game.posts.length, 0);
+  release();
+  await waitFor(() => game.posts.length === 1);
+  game.send(chessFrame({ seq: 2, status: 'over', result: '1-0', termination: 'resignation', legalMoves: [] }));
+  await outcome;
+
+  // The clock moved 30 ms between the frame and Jev's answer (frame, ask, answer), so 970 ms are left.
+  assert.deepEqual(sleeps, [970]);
+});
+
+test('a position that changes during the move delay makes the answer late', TEST_OPTIONS, async () => {
+  const game = fakeGame();
+  let release;
+  const { decisions } = start(game, scriptedJev([choose('e2e4'), choose('g1f3')]), {
+    moveDelayMs: 1000,
+    sleep: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  });
+
+  game.send(chessFrame());
+  await waitFor(() => release !== undefined);
+  const first = release;
+  game.send(chessFrame({ seq: 2 }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  first();
+  await waitFor(() => decisions.length === 1);
+  assert.equal(decisions[0].outcome, 'late');
+  assert.equal(game.posts.length, 0);
+});
+
+test('stopping during the move delay plays nothing', TEST_OPTIONS, async () => {
+  const game = fakeGame();
+  const controller = new AbortController();
+  const { outcome } = start(game, scriptedJev([choose('e2e4')]), { moveDelayMs: 60_000, signal: controller.signal });
+
+  game.send(chessFrame());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  controller.abort();
+
+  assert.equal((await outcome).reason, 'stopped-by-user');
+  assert.equal(game.posts.length, 0);
+});
+
 test('the agent does not ask Jev while the other colour is to move', TEST_OPTIONS, async () => {
   const game = fakeGame();
   const jev = scriptedJev([choose('e2e4')]);

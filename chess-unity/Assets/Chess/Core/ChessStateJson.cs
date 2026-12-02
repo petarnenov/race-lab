@@ -15,6 +15,7 @@ namespace RaceLab.Chess
                 .Field("fen", Fen.Write(position))
                 .Field("moveNumber", position.FullmoveNumber)
                 .Field("halfmoveClock", position.HalfmoveClock)
+                .Field("repetitionCount", game.RepetitionCount)
                 .Field("inCheck", position.IsInCheck());
             WriteBoard(json, position);
             WriteHistory(json, game);
@@ -64,13 +65,15 @@ namespace RaceLab.Chess
             json.Key("legalMoves").BeginArray();
             if (!game.IsOver)
             {
-                foreach (Move move in position.LegalMoves()) WriteMove(json, position, move);
+                foreach (Move move in position.LegalMoves()) WriteMove(json, game, move);
             }
             json.EndArray();
         }
 
-        private static void WriteMove(JsonWriter json, Position position, Move move)
+        // "repetitions" counts the earlier appearances of the position the move leads to.
+        private static void WriteMove(JsonWriter json, ChessGame game, Move move)
         {
+            Position position = game.Position;
             string san = San.Of(position, move);
             json.BeginObject()
                 .Field("uci", move.Uci)
@@ -83,6 +86,7 @@ namespace RaceLab.Chess
                 .Field("castle", CastleName(move))
                 .Field("check", san.EndsWith("+") || san.EndsWith("#"))
                 .Field("mate", san.EndsWith("#"))
+                .Field("repetitions", game.TimesSeen(position.Play(move)))
                 .EndObject();
         }
 
