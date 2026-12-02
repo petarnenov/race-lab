@@ -80,6 +80,20 @@ test('main schedules the tick with TICK_MS from the environment and logs the int
   }
 });
 
+test('main logs streamed frames only when TRACE_LOGS is 1', TEST_OPTIONS, async () => {
+  for (const [traceLogs, expected] of [[undefined, false], ['1', true]]) {
+    const log = recordingLog();
+    const env = { PORT: '0', ...(traceLogs === undefined ? {} : { TRACE_LOGS: traceLogs }) };
+    const result = await main({ startEngine: NO_ENGINE, env, log, random: () => 0, clock: manualClock(), openBestScoreStore: openMemoryStore() });
+    try {
+      await fetch(`http://${HOST}:${result.port}/api/game`, { method: 'POST' });
+      assert.equal(log.lines.some((line) => line.startsWith('stream out:')), expected, `TRACE_LOGS=${traceLogs}`);
+    } finally {
+      await result.app?.close();
+    }
+  }
+});
+
 test('main without TICK_MS schedules the tick every 500 ms', TEST_OPTIONS, async () => {
   const clock = manualClock();
   const log = recordingLog();

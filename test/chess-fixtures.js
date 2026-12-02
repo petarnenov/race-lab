@@ -11,6 +11,7 @@ export function legalMove(uci, san, overrides = {}) {
     castle: null,
     check: false,
     mate: false,
+    repetitions: 0,
     ...overrides,
   };
 }
@@ -34,6 +35,7 @@ export function chessFrame(overrides = {}) {
     fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     moveNumber: 1,
     halfmoveClock: 0,
+    repetitionCount: 1,
     inCheck: false,
     board: [...INITIAL_BOARD],
     lastMove: null,

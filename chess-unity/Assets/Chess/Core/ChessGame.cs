@@ -42,7 +42,11 @@ namespace RaceLab.Chess
             }
         }
 
-        public int RepetitionCount => repetitions[Position.RepetitionKey()];
+        public int RepetitionCount => TimesSeen(Position);
+
+        // How many times the position has been on the board in this game, by the repetition rules of 9.2.2.
+        public int TimesSeen(Position position) =>
+            repetitions.TryGetValue(position.RepetitionKey(), out int count) ? count : 0;
 
         public bool CanClaimThreefold => !IsOver && RepetitionCount >= ClaimableRepetitions;
 

@@ -53,6 +53,30 @@ test('the state shows the board with coordinates, the numbered moves and the sid
   assert.deepEqual(state.legalMoves, ['e4', 'Nf3']);
 });
 
+test('a move back to an earlier position says how often it was on the board and what that means', () => {
+  const frame = chessFrame({
+    repetitionCount: 2,
+    legalMoves: [
+      legalMove('g1f3', 'Nf3', { piece: 'knight', repetitions: 1 }),
+      legalMove('b1c3', 'Nc3', { piece: 'knight', repetitions: 2 }),
+      legalMove('h1g1', 'Rg1', { piece: 'rook', repetitions: 4 }),
+      legalMove('e2e4', 'e4'),
+    ],
+  });
+
+  const { state, question } = buildChessQuestion(frame, 'white');
+
+  assert.equal(state.repetitionCount, 2);
+  assert.equal(
+    question.criteria.g1f3,
+    'Play Nf3 (g1f3): the white knight moves from g1 to f3. It repeats an earlier position: that position has been on the board once, and this move makes it 2 times.',
+  );
+  assert.match(question.criteria.b1c3, /makes it 3 times\. The opponent may then claim a draw by threefold repetition\.$/);
+  assert.match(question.criteria.h1g1, /makes it 5 times\. That ends the game at once in a draw by fivefold repetition\.$/);
+  assert.equal(question.criteria.e2e4, 'Play e4 (e2e4): the white pawn moves from e2 to e4.');
+  assert.match(question.instructions, /do not repeat positions unless a draw is the best result you can get/);
+});
+
 test('before the first move the last move is null and the move list is empty', () => {
   const { state } = buildChessQuestion(chessFrame(), 'white');
   assert.equal(state.lastMove, null);

@@ -78,7 +78,24 @@ namespace RaceLab.Chess.Tests
         {
             string state = api.Handle("GET", "/state", "").Json;
             Assert.That(state, Does.Contain(
-                "{\"uci\":\"g1f3\",\"san\":\"Nf3\",\"piece\":\"knight\",\"from\":\"g1\",\"to\":\"f3\",\"capture\":null,\"promotion\":null,\"castle\":null,\"check\":false,\"mate\":false}"));
+                "{\"uci\":\"g1f3\",\"san\":\"Nf3\",\"piece\":\"knight\",\"from\":\"g1\",\"to\":\"f3\",\"capture\":null,\"promotion\":null,\"castle\":null,\"check\":false,\"mate\":false,\"repetitions\":0}"));
+        }
+
+        [Test]
+        public void AMoveBackToAnEarlierPositionCountsItsAppearances()
+        {
+            foreach (string body in new[]
+            {
+                "{\"color\":\"white\",\"move\":\"g1f3\"}",
+                "{\"color\":\"black\",\"move\":\"g8f6\"}",
+                "{\"color\":\"white\",\"move\":\"f3g1\"}",
+            })
+            {
+                api.Handle("POST", "/move", body);
+            }
+            string state = api.Handle("GET", "/state", "").Json;
+            Assert.That(state, Does.Contain("\"repetitionCount\":1"));
+            Assert.That(state, Does.Contain("\"uci\":\"f6g8\",\"san\":\"Ng8\"").And.Contain("\"mate\":false,\"repetitions\":1}"));
         }
 
         [Test]

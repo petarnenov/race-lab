@@ -7,6 +7,17 @@ namespace RaceLab.Chess.Tests
         private static readonly string[] KnightDance = { "g1f3", "g8f6", "f3g1", "f6g8" };
 
         [Test]
+        public void TimesSeenCountsEveryAppearanceOfAPosition()
+        {
+            var game = new ChessGame();
+            Position start = game.Position;
+            Assert.That(game.TimesSeen(start), Is.EqualTo(1));
+            game.PlayAll(KnightDance);
+            Assert.That(game.TimesSeen(start), Is.EqualTo(2));
+            Assert.That(game.RepetitionCount, Is.EqualTo(2));
+        }
+
+        [Test]
         public void TheThirdRepetitionCanBeClaimedByThePlayerToMove()
         {
             var game = new ChessGame().PlayAll(KnightDance).PlayAll(KnightDance);

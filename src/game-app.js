@@ -28,6 +28,7 @@ export function createGameApp({
   poisonRandom,
   clock,
   log = () => {},
+  trace = () => {},
   readAsset,
   agent,
   initialBestScore = 0,
@@ -37,13 +38,13 @@ export function createGameApp({
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
   let bestScore = initialBestScore;
-  const stream = createEventStream({ log });
+  const stream = createEventStream({ log: trace });
   const runner =
     typeof agent === 'function'
       ? agent({
           gameUrl: ownUrl,
           broadcastEvent: stream.broadcastEvent,
-          log,
+          log: trace,
         })
       : agent;
   const chessApp = typeof chess === 'function' ? chess({ gameUrl: ownUrl }) : (chess ?? null);

@@ -17,6 +17,11 @@ const CONFIG_ERROR_MESSAGES = {
   'invalid-chess-engine-port': 'Invalid CHESS_ENGINE_PORT: expected a whole number from 1 to 65535',
 };
 
+// TRACE_LOGS=1 logs every streamed frame and every Jev request and answer; without it they are not logged.
+function traceLogger(env, log) {
+  return env.TRACE_LOGS === '1' ? log : () => {};
+}
+
 function listen(app, port) {
   return new Promise((resolve) => {
     const onError = () => resolve({ listening: false });
@@ -48,6 +53,7 @@ export async function main({
   const bestScoreStore = openBestScoreStore(bestScoreFile);
   const initialBestScore = await bestScoreStore.load();
   const agent = (collaborators) => createAgentRunner({ env, ...collaborators });
+  const trace = traceLogger(env, log);
   const { enginePort, engineBin, boardDirectory } = chessConfigResult.config;
   const engine = startEngine({ bin: engineBin, port: enginePort, log });
   const chess = ({ gameUrl }) =>
@@ -55,9 +61,21 @@ export async function main({
       engineUrl: `http://${HOST}:${enginePort}`,
       boardDirectory,
       log,
+      trace,
       agent: (collaborators) => createChessAgentRunner({ env, gameUrl, ...collaborators }),
     });
-  const gameApp = createGameApp({ tickMs, random, poisonRandom, clock, log, agent, initialBestScore, bestScoreStore, chess });
+  const gameApp = createGameApp({
+    tickMs,
+    random,
+    poisonRandom,
+    clock,
+    log,
+    trace,
+    agent,
+    initialBestScore,
+    bestScoreStore,
+    chess,
+  });
   const app = withEngine(gameApp, engine);
   const outcome = await listen(app, port);
   if (!outcome.listening) {

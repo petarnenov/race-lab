@@ -21,11 +21,20 @@ function agentFailureStatus(reason) {
 
 // The chess tab: the API under /api/chess/ and the Unity WebGL board under /chess/. The game itself
 // lives in the Unity engine at engineUrl; this app forwards requests to it and relays its states.
-export function createChessApp({ engineUrl, boardDirectory, agent, fetch = globalThis.fetch, readFile, log = () => {} }) {
-  const stream = createFrameStream({ log });
+// log takes the lines worth keeping; trace takes every streamed frame and every Jev exchange.
+export function createChessApp({
+  engineUrl,
+  boardDirectory,
+  agent,
+  fetch = globalThis.fetch,
+  readFile,
+  log = () => {},
+  trace = () => {},
+}) {
+  const stream = createFrameStream({ log: trace });
   const relay = createChessRelay({ engineUrl, fetch, log, onState: (state) => stream.broadcastEvent('chess', state) });
   const board = createBoardAssets({ directory: boardDirectory, readFile, log });
-  const runner = typeof agent === 'function' ? agent({ broadcastEvent: stream.broadcastEvent, log }) : agent;
+  const runner = typeof agent === 'function' ? agent({ broadcastEvent: stream.broadcastEvent, log: trace }) : agent;
 
   function handles(path) {
     return path.startsWith(API_PREFIX) || board.handles(path);

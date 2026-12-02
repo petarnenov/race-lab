@@ -10,15 +10,15 @@
 		</data>
 		<key>Resources/Data/Managed/RaceLab.Chess.Client.dll</key>
 		<data>
-		mIJ+CfdT5ThbQVJUNVMqMkNKAk4=
+		oIfsx3pE0a5fwJ9psNpGtiuaorI=
 		</data>
 		<key>Resources/Data/Managed/RaceLab.Chess.Core.dll</key>
 		<data>
-		86ZYK/7LwqAEXfnEFEY6ADVKulY=
+		YOe1ZqbLAyb9GIb1nwaUqmVnKOk=
 		</data>
 		<key>Resources/Data/Managed/RaceLab.Chess.Server.dll</key>
 		<data>
-		itpCG/EDRl89zTuaQj8MeB6Ic6A=
+		/YbAQy/kNFFzPBhdqxmGSa3gPHs=
 		</data>
 		<key>Resources/Data/Managed/System.Buffers.dll</key>
 		<data>
@@ -486,11 +486,11 @@
 		</data>
 		<key>Resources/Data/boot.config</key>
 		<data>
-		5VAUXjPUyPpow0Fv1hHeotqO05A=
+		8KWXU1Ic8gZycIfp5HeuaaYJM8I=
 		</data>
 		<key>Resources/Data/globalgamemanagers</key>
 		<data>
-		/0xgehr9eeWj2ApJbXiSuBgrMwM=
+		fQF9s49oWx+uhfkoCY3o9YZV4jg=
 		</data>
 		<key>Resources/Data/globalgamemanagers.assets</key>
 		<data>
@@ -708,21 +708,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			HL19RdhSwbzYYIzfi7Ekm5VdKpk1fh/7WT25UmyxxqI=
+			U5GQM08Bell4gk10bxan+ZcdaKVGDiMJcJdiHmJWAmw=
 			</data>
 		</dict>
 		<key>Resources/Data/Managed/RaceLab.Chess.Core.dll</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			VLmqm04Znrav9pcUWwOYQWrrQgILDN6CrOzaahRWbGM=
+			Dj8adUEoAbigmXoBbIL9hzPMR/pE+2DRaGiNL+D2ifc=
 			</data>
 		</dict>
 		<key>Resources/Data/Managed/RaceLab.Chess.Server.dll</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			FPk/KC5/qCfFsWHyawWMzpgxd5aGOumTI6KjZFkQXD8=
+			m9eARusR/tXN2xjge7NrqMdzffhf2HnRNcz+xWqbIfU=
 			</data>
 		</dict>
 		<key>Resources/Data/Managed/System.Buffers.dll</key>
@@ -1541,14 +1541,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			JbfQcMGGQW4K9pFehhcG08TFUxh6lPVDHiFIw+9XIV0=
+			fmCSZTMhPxSlSObHb3SLj32+QfoHwq0LovBApZPfeLE=
 			</data>
 		</dict>
 		<key>Resources/Data/globalgamemanagers</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			VtoIp1yrUFKjYPgsZBRRuofD3FvxKtLLPFB1596Mx4U=
+			1NTqDSXIc3l8K+juiY9fk9Tr9HCwBpNm56AoG2D/4Mk=
 			</data>
 		</dict>
 		<key>Resources/Data/globalgamemanagers.assets</key>
