@@ -3,6 +3,7 @@ import { changeDirection as changeGameDirection, createGame, restartGame, startG
 import { createEventStream } from './event-stream.js';
 import { createStaticAssets } from './static-assets.js';
 import { readDirection, readJsonBody } from './request-body.js';
+import { isWritable, sendJson } from './http-response.js';
 
 const BODY_LIMIT_BYTES = 1024;
 
@@ -11,19 +12,6 @@ const DIRECTION_FAILURE_STATUS = Object.freeze({ 'invalid-direction': 400, 'not-
 
 function agentFailureStatus(reason) {
   return reason === 'agent-running' ? 409 : 503;
-}
-
-function sendJson(response, status, body) {
-  const text = JSON.stringify(body);
-  response.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(text),
-  });
-  response.end(text);
-}
-
-function isWritable(response) {
-  return !response.destroyed && !response.writableEnded;
 }
 
 function pathOf(url) {
@@ -44,6 +32,7 @@ export function createGameApp({
   agent,
   initialBestScore = 0,
   bestScoreStore = null,
+  chess,
 }) {
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
@@ -52,11 +41,16 @@ export function createGameApp({
   const runner =
     typeof agent === 'function'
       ? agent({
-          gameUrl: () => `http://127.0.0.1:${server.address().port}`,
+          gameUrl: ownUrl,
           broadcastEvent: stream.broadcastEvent,
           log,
         })
       : agent;
+  const chessApp = typeof chess === 'function' ? chess({ gameUrl: ownUrl }) : (chess ?? null);
+
+  function ownUrl() {
+    return `http://127.0.0.1:${server.address().port}`;
+  }
 
   function handleAgentRequest(response) {
     const started = runner.start();
@@ -134,6 +128,8 @@ export function createGameApp({
       handleAgentRequest(response);
     } else if (request.method === 'POST' && path === '/api/agent/stop' && runner) {
       handleAgentStopRequest(response);
+    } else if (chessApp?.handles(path)) {
+      chessApp.handle(request, response, path);
     } else if (request.method === 'GET' && assets.handles(path)) {
       assets.serve(path, response);
     } else {
@@ -164,6 +160,7 @@ export function createGameApp({
     clock.clearInterval(intervalHandle);
     stream.endAll();
     await runner?.settled();
+    await chessApp?.close();
     await bestScoreStore?.settled();
     await new Promise((resolve) => {
       server.close(() => resolve());

@@ -8,6 +8,8 @@
     "start": "node src/server.js",
     "agent": "node agent/player.js",
     "test": "node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=85"
+    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=85",
+    "chess:build": "node scripts/chess-unity.js build",
+    "chess:test": "node scripts/chess-unity.js test"
   }
 }

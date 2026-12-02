@@ -18,6 +18,10 @@ const LISTEN_WAIT_MS = 8_000;
 const STREAM_WAIT_LIMIT_MS = 3_000;
 const SERVER_PATH = fileURLToPath(new URL('../src/server.js', import.meta.url));
 
+// main must not start the real Unity chess engine in these tests.
+const NO_ENGINE = () => ({ started: false, stop: async () => {} });
+const NO_ENGINE_BIN = '/nonexistent/race-lab-chess-engine';
+
 function manualClock() {
   const clock = {
     intervals: [],
@@ -62,7 +66,7 @@ test('main schedules the tick with TICK_MS from the environment and logs the int
   const clock = manualClock();
   const log = recordingLog();
 
-  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
+  const result = await main({ startEngine: NO_ENGINE, env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
   try {
     assert.equal(result.ok, true);
@@ -80,7 +84,7 @@ test('main without TICK_MS schedules the tick every 500 ms', TEST_OPTIONS, async
   const clock = manualClock();
   const log = recordingLog();
 
-  const result = await main({ env: { PORT: '0' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
+  const result = await main({ startEngine: NO_ENGINE, env: { PORT: '0' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
   try {
     assert.equal(result.ok, true);
@@ -96,7 +100,7 @@ test('main refuses to start with an invalid TICK_MS and logs a fixed message', T
   const clock = manualClock();
   const log = recordingLog();
 
-  const result = await main({ env: { PORT: '0', TICK_MS: 'fast' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
+  const result = await main({ startEngine: NO_ENGINE, env: { PORT: '0', TICK_MS: 'fast' }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
   assert.deepEqual(result, { ok: false });
   assert.deepEqual(log.lines, ['Invalid TICK_MS: expected a positive whole number of milliseconds']);
@@ -111,7 +115,7 @@ test('main reports a port that is already in use with a fixed message', TEST_OPT
   const log = recordingLog();
 
   try {
-    const result = await main({ env: { PORT: String(port) }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
+    const result = await main({ startEngine: NO_ENGINE, env: { PORT: String(port) }, log, random: () => 0, clock, openBestScoreStore: openMemoryStore() });
 
     assert.deepEqual(result, { ok: false });
     assert.deepEqual(log.lines, [`Could not listen on port ${port}`]);
@@ -171,7 +175,7 @@ test('main passes an injected poisonRandom to the game so the stream shows a poi
   const poisonValues = [0, 0];
   const poisonRandom = () => poisonValues.shift();
 
-  const result = await main({ env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, poisonRandom, clock, openBestScoreStore: openMemoryStore() });
+  const result = await main({ startEngine: NO_ENGINE, env: { PORT: '0', TICK_MS: '40' }, log, random: () => 0, poisonRandom, clock, openBestScoreStore: openMemoryStore() });
   const stream = await streamText(result.port);
 
   try {
@@ -213,7 +217,7 @@ function waitForListeningLine(child, readStderr) {
 
 async function runServerEntry(entryPath, bestScoreFile) {
   const child = spawn(process.execPath, [entryPath], {
-    env: { ...process.env, PORT: '0', TICK_MS: '40', BEST_SCORE_FILE: bestScoreFile },
+    env: { ...process.env, PORT: '0', TICK_MS: '40', BEST_SCORE_FILE: bestScoreFile, CHESS_ENGINE_BIN: NO_ENGINE_BIN },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';
@@ -257,7 +261,7 @@ test('main opens the store at BEST_SCORE_FILE and the first frame carries the lo
   const store = memoryBestScoreStore(7);
   const env = { PORT: '0', BEST_SCORE_FILE: '/stores/best.json' };
 
-  const result = await main({ env, log: recordingLog(), random: () => 0, clock: manualClock(), openBestScoreStore: openMemoryStore(store) });
+  const result = await main({ startEngine: NO_ENGINE, env, log: recordingLog(), random: () => 0, clock: manualClock(), openBestScoreStore: openMemoryStore(store) });
   const stream = await streamText(result.port);
 
   try {
@@ -274,7 +278,7 @@ test('main with a missing best score file logs the fixed line before listening a
   const log = recordingLog();
   const env = { PORT: '0', BEST_SCORE_FILE: await temporaryBestScoreFile(t) };
 
-  const result = await main({ env, log, random: () => 0, clock: manualClock() });
+  const result = await main({ startEngine: NO_ENGINE, env, log, random: () => 0, clock: manualClock() });
   const stream = await streamText(result.port);
 
   try {
@@ -297,7 +301,7 @@ test('main on a BEST_SCORE_FILE saved by an earlier server starts from that best
   earlierStore.save(4);
   await earlierStore.settled();
 
-  const result = await main({ env: { PORT: '0', BEST_SCORE_FILE: bestScoreFile }, log: recordingLog(), random: () => 0, clock: manualClock() });
+  const result = await main({ startEngine: NO_ENGINE, env: { PORT: '0', BEST_SCORE_FILE: bestScoreFile }, log: recordingLog(), random: () => 0, clock: manualClock() });
   const stream = await streamText(result.port);
 
   try {

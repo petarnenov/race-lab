@@ -1,4 +1,4 @@
-function formatFrame(name, data) {
+export function formatFrame(name, data) {
   return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
@@ -28,7 +28,8 @@ function isUnwritable(response) {
   return response.destroyed || response.writableEnded;
 }
 
-export function createEventStream({ log = () => {} } = {}) {
+// A server-sent event stream: every client gets the text written to all of them from the time it joins.
+export function createFrameStream({ log = () => {} } = {}) {
   const clients = new Set();
   let closed = false;
 
@@ -48,7 +49,8 @@ export function createEventStream({ log = () => {} } = {}) {
     response.write(text);
   }
 
-  function add(response, state, bestScore) {
+  // initialText, when not empty, is sent to the new client alone, before any broadcast.
+  function add(response, initialText) {
     response.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -60,13 +62,13 @@ export function createEventStream({ log = () => {} } = {}) {
     }
     clients.add(response);
     response.on('close', () => remove(response));
-    const text = formatState(state, bestScore);
-    logOutgoing(text);
-    send(response, text);
+    if (initialText) {
+      logOutgoing(initialText);
+      send(response, initialText);
+    }
   }
 
-  function broadcast(state, bestScore) {
-    const text = formatState(state, bestScore);
+  function broadcastText(text) {
     logOutgoing(text);
     for (const response of [...clients]) {
       send(response, text);
@@ -74,11 +76,7 @@ export function createEventStream({ log = () => {} } = {}) {
   }
 
   function broadcastEvent(name, data) {
-    const text = formatFrame(name, data);
-    logOutgoing(text);
-    for (const response of [...clients]) {
-      send(response, text);
-    }
+    broadcastText(formatFrame(name, data));
   }
 
   function size() {
@@ -93,5 +91,17 @@ export function createEventStream({ log = () => {} } = {}) {
     }
   }
 
-  return { add, broadcast, broadcastEvent, size, endAll };
+  return { add, broadcastText, broadcastEvent, size, endAll };
+}
+
+export function createEventStream({ log = () => {} } = {}) {
+  const frames = createFrameStream({ log });
+
+  return {
+    add: (response, state, bestScore) => frames.add(response, formatState(state, bestScore)),
+    broadcast: (state, bestScore) => frames.broadcastText(formatState(state, bestScore)),
+    broadcastEvent: frames.broadcastEvent,
+    size: frames.size,
+    endAll: frames.endAll,
+  };
 }

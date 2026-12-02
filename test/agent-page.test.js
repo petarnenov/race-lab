@@ -134,12 +134,12 @@ test('index.html has #agent and ol#decisions, the list inside a window wrapper b
   assert.match(html, /<div class="stage">\s*<canvas id="board"[^>]*><\/canvas>\s*<div class="window"><ol id="decisions"><\/ol><\/div>\s*<\/div>/);
 });
 
-test('index.html references only /main.js and /style.css', async () => {
+test('index.html references only the page modules and /style.css', async () => {
   const html = await publicText('index.html');
   const references = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((match) => match[1]).filter((value) => value !== 'data:,');
 
-  assert.deepEqual(references.sort(), ['/main.js', '/style.css']);
-  assert.equal((html.match(/<script\b/g) ?? []).length, 1);
+  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/style.css', '/tabs.js']);
+  assert.equal((html.match(/<script\b/g) ?? []).length, 3);
 });
 
 function ruleBody(css, selector) {

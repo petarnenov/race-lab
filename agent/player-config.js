@@ -18,7 +18,7 @@ function parseUrl(value) {
   }
 }
 
-function readInteger(value, { fallback, max }) {
+export function readInteger(value, { fallback, max }) {
   if (isAbsent(value)) return fallback;
   if (!/^[1-9][0-9]*$/.test(value)) return null;
   const number = Number(value);
@@ -36,13 +36,13 @@ function isSafeJevUrl(url) {
   return url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
 }
 
-function readJevBaseUrl(value) {
+export function readJevBaseUrl(value) {
   if (isAbsent(value)) return DEFAULT_BASE_URL;
   const url = parseUrl(value);
   return url !== null && isSafeJevUrl(url) ? value : null;
 }
 
-function readJevModel(value) {
+export function readJevModel(value) {
   return isAbsent(value) ? DEFAULT_MODEL : value;
 }
 

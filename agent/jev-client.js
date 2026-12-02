@@ -63,14 +63,15 @@ function isPlainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
-function toChoiceResult(parsed) {
+function toChoiceResult(parsed, questionName, choices) {
   if (!isPlainObject(parsed)) return null;
   const { model, answers, usage } = parsed;
   if (typeof model !== 'string' || model === '') return null;
-  if (!isPlainObject(answers) || !isPlainObject(answers.direction)) return null;
-  const { type, choice, confidence } = answers.direction;
+  if (!isPlainObject(answers) || !isPlainObject(answers[questionName])) return null;
+  const answer = answers[questionName];
+  const { type, choice, confidence } = answer;
   if (type !== 'choice') return null;
-  if (!Object.hasOwn(answers.direction, 'choice') || !DIRECTIONS.includes(choice)) return null;
+  if (!Object.hasOwn(answer, 'choice') || !choices.includes(choice)) return null;
   if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return null;
   if (!isPlainObject(usage)) return null;
   if (!Number.isInteger(usage.input_tokens) || !Number.isInteger(usage.output_tokens)) {
@@ -78,7 +79,7 @@ function toChoiceResult(parsed) {
   }
   return {
     ok: true,
-    direction: choice,
+    choice,
     confidence,
     model,
     usage: { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens },
@@ -93,15 +94,17 @@ function isSerializable(state) {
   }
 }
 
-function buildBody(model, state) {
+function buildBody(model, state, question) {
   return JSON.stringify({
     model,
     state,
     questions: {
-      direction: { type: 'choice', instructions: INSTRUCTIONS, criteria: CRITERIA },
+      [question.name]: { type: 'choice', instructions: question.instructions, criteria: question.criteria },
     },
   });
 }
+
+const DIRECTION_QUESTION = Object.freeze({ name: 'direction', instructions: INSTRUCTIONS, criteria: CRITERIA });
 
 async function discardBody(response) {
   if (response.body === null) return;
@@ -141,13 +144,15 @@ export function createJevClient({
     });
   }
 
-  async function chooseDirection(state) {
+  // Asks one choice question; question is { name, instructions, criteria } and the answer is one
+  // of the criteria keys: { ok: true, choice, confidence, model, usage } or { ok: false, reason }.
+  async function chooseOption(state, question) {
     const key = env[KEY_VARIABLE];
     if (typeof key !== 'string' || key === '') return failure('missing-key');
     if (!isSerializable(state)) return failure('invalid-state');
 
     const signal = AbortSignal.timeout(timeoutMs);
-    const body = buildBody(model, state);
+    const body = buildBody(model, state, question);
     log(`jev request: ${body}`);
     let text;
     try {
@@ -166,8 +171,15 @@ export function createJevClient({
     log(`jev response: ${text}`);
 
     const json = parseJson(text);
-    return (json && toChoiceResult(json.parsed)) ?? failure('invalid-answer');
+    return (json && toChoiceResult(json.parsed, question.name, Object.keys(question.criteria))) ?? failure('invalid-answer');
   }
 
-  return { chooseDirection };
+  async function chooseDirection(state) {
+    const result = await chooseOption(state, DIRECTION_QUESTION);
+    if (!result.ok) return result;
+    const { choice, ...rest } = result;
+    return { ...rest, direction: choice };
+  }
+
+  return { chooseDirection, chooseOption };
 }

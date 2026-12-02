@@ -4,12 +4,17 @@ import { readConfig } from './config.js';
 import { createAgentRunner } from './agent-runner.js';
 import { createBestScoreStore } from './best-score-store.js';
 import { createGameApp } from './game-app.js';
+import { createChessAgentRunner } from './chess/chess-agent-runner.js';
+import { createChessApp } from './chess/chess-app.js';
+import { readChessConfig } from './chess/chess-config.js';
+import { startChessEngine } from './chess/chess-engine-process.js';
 
 const HOST = '127.0.0.1';
 
 const CONFIG_ERROR_MESSAGES = {
   'invalid-tick-ms': 'Invalid TICK_MS: expected a positive whole number of milliseconds',
   'invalid-port': 'Invalid PORT: expected a whole number from 0 to 65535',
+  'invalid-chess-engine-port': 'Invalid CHESS_ENGINE_PORT: expected a whole number from 1 to 65535',
 };
 
 function listen(app, port) {
@@ -30,17 +35,30 @@ export async function main({
   poisonRandom = Math.random,
   clock = { setInterval, clearInterval },
   openBestScoreStore = (path) => createBestScoreStore({ path, log }),
+  startEngine = startChessEngine,
 }) {
   const configResult = readConfig(env);
-  if (!configResult.ok) {
-    log(CONFIG_ERROR_MESSAGES[configResult.reason]);
+  const chessConfigResult = readChessConfig(env);
+  const failedConfig = [configResult, chessConfigResult].find((result) => !result.ok);
+  if (failedConfig) {
+    log(CONFIG_ERROR_MESSAGES[failedConfig.reason]);
     return { ok: false };
   }
   const { tickMs, port, bestScoreFile } = configResult.config;
   const bestScoreStore = openBestScoreStore(bestScoreFile);
   const initialBestScore = await bestScoreStore.load();
   const agent = (collaborators) => createAgentRunner({ env, ...collaborators });
-  const app = createGameApp({ tickMs, random, poisonRandom, clock, log, agent, initialBestScore, bestScoreStore });
+  const { enginePort, engineBin, boardDirectory } = chessConfigResult.config;
+  const engine = startEngine({ bin: engineBin, port: enginePort, log });
+  const chess = ({ gameUrl }) =>
+    createChessApp({
+      engineUrl: `http://${HOST}:${enginePort}`,
+      boardDirectory,
+      log,
+      agent: (collaborators) => createChessAgentRunner({ env, gameUrl, ...collaborators }),
+    });
+  const gameApp = createGameApp({ tickMs, random, poisonRandom, clock, log, agent, initialBestScore, bestScoreStore, chess });
+  const app = withEngine(gameApp, engine);
   const outcome = await listen(app, port);
   if (!outcome.listening) {
     log(`Could not listen on port ${port}`);
@@ -49,6 +67,17 @@ export async function main({
   }
   log(`race-lab listening on http://${HOST}:${outcome.boundPort} (tick ${tickMs} ms)`);
   return { ok: true, app, port: outcome.boundPort };
+}
+
+// Closing the app also stops the chess engine it started.
+function withEngine(app, engine) {
+  return {
+    ...app,
+    async close() {
+      await app.close();
+      await engine.stop();
+    },
+  };
 }
 
 function isThisModule(path) {

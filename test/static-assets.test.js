@@ -22,6 +22,9 @@ const ASSETS = [
   { path: '/style.css', file: 'style.css', contentType: 'text/css; charset=utf-8' },
   { path: '/main.js', file: 'main.js', contentType: 'text/javascript; charset=utf-8' },
   { path: '/snake-view.js', file: 'snake-view.js', contentType: 'text/javascript; charset=utf-8' },
+  { path: '/tabs.js', file: 'tabs.js', contentType: 'text/javascript; charset=utf-8' },
+  { path: '/chess-page.js', file: 'chess-page.js', contentType: 'text/javascript; charset=utf-8' },
+  { path: '/chess-agent-view.js', file: 'chess-agent-view.js', contentType: 'text/javascript; charset=utf-8' },
 ];
 
 function manualClock() {
@@ -195,7 +198,7 @@ test('every asset the page references is served with its content type', TEST_OPT
     .map((match) => match[1])
     .filter((reference) => !reference.startsWith('data:'));
 
-  assert.deepEqual(references.sort(), ['/main.js', '/style.css']);
+  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/style.css', '/tabs.js']);
   for (const asset of ASSETS) {
     const reply = await requestText(port, { path: asset.path });
     assert.equal(reply.status, 200, asset.path);
