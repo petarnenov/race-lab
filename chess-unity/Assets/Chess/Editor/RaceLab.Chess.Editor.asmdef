@@ -1,0 +1,19 @@
+{
+    "name": "RaceLab.Chess.Editor",
+    "rootNamespace": "RaceLab.Chess.Editor",
+    "references": [
+        "RaceLab.Chess.Server",
+        "RaceLab.Chess.Client"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

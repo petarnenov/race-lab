@@ -8,6 +8,9 @@ const ASSET_TABLE = new Map([
   ['/main.js', { file: 'main.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/snake-view.js', { file: 'snake-view.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/agent-view.js', { file: 'agent-view.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/tabs.js', { file: 'tabs.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/chess-page.js', { file: 'chess-page.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/chess-agent-view.js', { file: 'chess-agent-view.js', contentType: 'text/javascript; charset=utf-8' }],
 ]);
 
 const INTERNAL_ERROR_TEXT = JSON.stringify({ error: 'internal' });

@@ -1,6 +1,9 @@
 # race-lab
 
-A web version of the classic snake game. The server streams the positions of the snake and the mouse as events, and the game can be played with the keyboard or through an HTTP API.
+A web page with two games in tabs, each streamed as events and playable through an HTTP API, by hand or by Jev:
+
+- **Snake**: the server streams the positions of the snake and the mouse, and the game can be played with the keyboard or through an HTTP API.
+- **Chess**: a game of chess under the standard FIDE Laws of Chess, made with Unity. See [Chess](#chess) below.
 
 ## Requirements
 
@@ -16,6 +19,8 @@ Run every command from the repository root.
 | Start the game server | `npm start` |
 | Run the tests | `npm test` |
 | Run the tests with a line-coverage summary (fails below 85 %) | `npm run coverage` |
+| Build the Unity chess engine and board (needs Unity 6000.6.11f1 with the macOS and WebGL modules) | `npm run chess:build` |
+| Run the Unity tests of the chess rules | `npm run chess:test` |
 
 `npm start` runs `node src/server.js`. The server entry point is added together with the game server; until then the command exits with a "Cannot find module" error.
 
@@ -100,3 +105,59 @@ A red poisonous mouse can appear while a game is running.
 - Chance and lifetime: there is at most one poisonous mouse. On each running tick with none present, one appears with a 5 % chance. It disappears after 30 ticks; nothing new appears on the tick it disappears. It does not age or appear while the game is ready or over.
 - `GET /api/state`, `POST /api/game` and `POST /api/direction` do not carry the poison; their answers are unchanged.
 - The agent player tells Jev about it: the state carries `poison` (the cell, or `null`) and `poisonFromHead` (its offset from the head), a move into it has the result `poison`, and the instructions say never to choose it.
+
+## Chess
+
+The Chess tab plays one game of chess under the FIDE Laws of Chess, without a clock. The game lives in a Unity project (`chess-unity/`, Unity 6000.6.11f1):
+
+- the **engine** is a headless Unity player (`Builds/Engine/RaceLabChess.app`) that holds the game, checks every request against the rules and streams every state;
+- the **board** is a Unity WebGL player (`Builds/WebGL`) shown in the tab, where a person moves by clicking a piece and then its target square;
+- the rules are plain C# in `chess-unity/Assets/Chess/Core` and are tested in the Unity Test Framework (`npm run chess:test`), including the standard perft move counts.
+
+`npm run chess:build` builds both players; the builds are not in git. `npm start` starts the engine as a child process on `127.0.0.1:3100` and stops it with the server. Without an engine build the server still runs the snake game and logs one line; the chess API then answers 503 `{"error":"chess-engine-unavailable"}`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CHESS_ENGINE_PORT` | `3100` | Port of the engine on `127.0.0.1` (1 to 65535) |
+| `CHESS_ENGINE_BIN` | `chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess` | Engine binary |
+| `CHESS_BOARD_DIR` | `chess-unity/Builds/WebGL/` | WebGL board served under `/chess/` |
+| `CHESS_JEV_TIMEOUT_MS` | `15000` | Time limit of one Jev request of a chess agent in milliseconds (1 to 60000) |
+
+### Rules
+
+All of the Laws of Chess that do not need a clock apply:
+
+- every move is checked: castling (not out of, through or into check, only with an unmoved king and rook), en passant only right after the double step, promotion to queen, rook, bishop or knight, and no move that leaves the own king in check;
+- the game ends at once by checkmate, stalemate, a dead position by material (king against king, king and one minor piece against king, or only bishops all on squares of one colour besides the kings), fivefold repetition or the 75-move rule;
+- the player having the move may claim a draw by threefold repetition or the 50-move rule, about the current position or about the position after an intended move; an intended move is played even when the claim fails;
+- a player may resign, or offer a draw that the opponent accepts; the opponent's next move declines the offer.
+
+### API
+
+States are JSON objects. `GET /api/chess/events` sends the current state as a `chess` event on connect and then one `chess` event after every change. A state carries `seq`, `status` (`active` or `over`), `turn`, `fen`, `moveNumber`, `halfmoveClock`, `inCheck`, `board` (eight strings, rank 8 first, `.` for an empty square and FEN letters for the pieces), `lastMove`, `history` (SAN), `historyUci`, `legalMoves` (each with `uci`, `san`, `piece`, `from`, `to`, `capture`, `promotion`, `castle`, `check`, `mate`; empty when the game is over), `drawOffer`, `threefoldClaimable`, `fiftyMoveClaimable`, `result` (`1-0`, `0-1`, `1/2-1/2` or `null`) and `termination` (`checkmate`, `stalemate`, `insufficient-material`, `fivefold-repetition`, `seventy-five-move-rule`, `threefold-repetition`, `fifty-move-rule`, `resignation`, `agreement` or `null`).
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/chess/state` | | 200 with the state |
+| `POST /api/chess/game` | | 200 with the state of a new game |
+| `POST /api/chess/move` | `{"color":"white","move":"e2e4"}` (UCI; `e7e8q` promotes) | 200 with the new state |
+| `POST /api/chess/claim-draw` | `{"color":"white"}` or with `"move"` for an intended move | 200 `{"claim":"accepted"\|"rejected","state":{...}}` |
+| `POST /api/chess/resign` | `{"color":"black"}` | 200 with the state |
+| `POST /api/chess/offer-draw` | `{"color":"white"}` | 200 with the state |
+| `POST /api/chess/accept-draw` | `{"color":"black"}` | 200 with the state |
+
+Refusals change nothing: 400 `invalid-body`, `invalid-color` or `invalid-move`; 409 `game-over`, `not-your-turn`, `illegal-move`, `no-draw-to-claim`, `no-draw-offer` or `draw-already-offered`; 413 `body-too-large`; 503 `chess-engine-unavailable`.
+
+### Jev agents
+
+One Jev agent can play each colour, so Jev can play against a person or against itself, one agent with the white pieces and one with the black pieces. The page has a Start and a Stop button per colour.
+
+- `POST /api/chess/agent` with `{"color":"white"}` starts an agent for that colour: 202 `{"run":n,"color":"white","status":"started"}`; 409 `agent-running` when that colour already has one; 503 `missing-key`, `invalid-jev-base-url` or `invalid-chess-jev-timeout-ms`; 400 `invalid-color`.
+- `POST /api/chess/agent/stop` with `{"color":"white"}` stops it: 200 `{"run":n,"color":"white","status":"stopped"}` or 409 `agent-not-running`.
+- An agent does not restart the game. It plays the current game, or the next one when the current game is over, until that game ends. On every turn of its colour it asks Jev one choice question, `move`, whose criteria are the legal moves keyed by UCI with a plain description, and plays the answer with `POST /api/chess/move`. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `CHESS_JEV_TIMEOUT_MS`.
+- When one position fails three times (a Jev failure, or a move the engine refused), the run ends with `no-move`.
+
+Events on `GET /api/chess/events`:
+
+- `chess-agent` at the start: `{"run":n,"color":"white","status":"started"}`; at the end: `{"run":n,"color":"white","status":"ended","ok":true,"result":"1-0","termination":"checkmate","decisions":d,"applied":a,"failures":f}`. When `ok` is `false`, `reason` is one of `unreachable`, `bad-response`, `bad-stream`, `stream-ended`, `internal-error`, `stopped-by-user` or `no-move`.
+- `chess-decision`, once per Jev answer: `{"run":n,"seq":k,"color":"white","moveNumber":m,"move":"g1f3","san":"Nf3","confidence":c,"latencyMs":l,"outcome":o}`, where `outcome` is `applied`, `late` (the position changed while Jev thought), `rejected`, `timeout`, `http-error`, `network-error`, `invalid-answer`, `missing-key` or `invalid-state`.

@@ -1,0 +1,14 @@
+{
+    "name": "RaceLab.Chess.Core",
+    "rootNamespace": "RaceLab.Chess",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

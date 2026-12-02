@@ -651,7 +651,12 @@ test('AC6: main wires the agent route, so a POST over the bound port streams dec
   const jev = await startFakeJev(t);
   const logs = [];
   const env = { PORT: '0', TICK_MS: '25', LIVES: '1', [KEY_VARIABLE]: FAKE_KEY, JEV_BASE_URL: jev.url };
-  const result = await main({ env, log: (line) => logs.push(line), openBestScoreStore: () => MEMORY_BEST_SCORE_STORE });
+  const result = await main({
+    env,
+    log: (line) => logs.push(line),
+    openBestScoreStore: () => MEMORY_BEST_SCORE_STORE,
+    startEngine: () => ({ started: false, stop: async () => {} }),
+  });
   assert.equal(result.ok, true);
   t.after(async () => {
     const closing = result.app.close();
