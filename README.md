@@ -114,7 +114,7 @@ The Chess tab plays one game of chess under the FIDE Laws of Chess, without a cl
 - the **board** is a Unity WebGL player (`Builds/WebGL`) shown in the tab, where a person moves by clicking a piece and then its target square;
 - the rules are plain C# in `chess-unity/Assets/Chess/Core` and are tested in the Unity Test Framework (`npm run chess:test`), including the standard perft move counts.
 
-`npm run chess:build` builds both players; the builds are not in git. `npm start` starts the engine as a child process on `127.0.0.1:3100` and stops it with the server. Without an engine build the server still runs the snake game and logs one line; the chess API then answers 503 `{"error":"chess-engine-unavailable"}`.
+`npm run chess:build` builds both players into `chess-unity/Builds/`. The builds are committed, so `npm start` plays chess without Unity; rebuild and commit them after changing the Unity project. `npm start` starts the engine as a child process on `127.0.0.1:3100` and stops it with the server. Without an engine build the server still runs the snake game and logs one line; the chess API then answers 503 `{"error":"chess-engine-unavailable"}`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
