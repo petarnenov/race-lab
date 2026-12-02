@@ -126,7 +126,7 @@ The Chess tab plays one game of chess under the FIDE Laws of Chess, without a cl
 | `CHESS_ENGINE_BIN` | `chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess` | Engine binary |
 | `CHESS_BOARD_DIR` | `chess-unity/Builds/WebGL/` | WebGL board served under `/chess/` |
 | `CHESS_JEV_TIMEOUT_MS` | `15000` | Time limit of one Jev request of a chess agent in milliseconds (1 to 60000) |
-| `CHESS_MOVE_DELAY_MS` | `3000` | Least time in milliseconds from a position to a chess agent's move in it, Jev's answer time included (0 to 60000; 0 plays at once) |
+| `CHESS_MOVE_DELAY_MS` | `1000` | Least time in milliseconds from a position to a chess agent's move in it, Jev's answer time included (0 to 60000; 0 plays at once) |
 
 ### Rules
 
