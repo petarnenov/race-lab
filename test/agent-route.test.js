@@ -652,10 +652,11 @@ test('AC6: main wires the agent route, so a POST over the bound port streams dec
   const logs = [];
   const env = { PORT: '0', TICK_MS: '25', LIVES: '1', [KEY_VARIABLE]: FAKE_KEY, JEV_BASE_URL: jev.url };
   const result = await main({
-    env,
     log: (line) => logs.push(line),
     openBestScoreStore: () => MEMORY_BEST_SCORE_STORE,
     startEngine: () => ({ started: false, stop: async () => {} }),
+    // Port 1 refuses connections, so the test never reaches a chess engine running on this machine.
+    env: { CHESS_ENGINE_PORT: '1', ...env },
   });
   assert.equal(result.ok, true);
   t.after(async () => {

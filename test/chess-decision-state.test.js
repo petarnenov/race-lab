@@ -20,7 +20,7 @@ test('the instructions state the rules of chess and ask for strong moves that ai
   for (const rule of [/Rules \(FIDE Laws of Chess\)/, /en passant/, /promoted to a queen, rook, bishop or knight/, /Castling moves the king two squares/, /No move may leave or put the own king in check/, /stalemated, and the game is a draw/, /fifth time/, /75 moves/, /claim a draw/]) {
     assert.match(instructions, rule);
   }
-  for (const advice of [/Play the strongest move you can find, with the aim of winning the game/, /pawn 1, knight 3, bishop 3, rook 5, queen 9/, /not to stalemate the opponent/, /do not repeat positions/]) {
+  for (const advice of [/Play the strongest move you can find, with the aim of winning the game/, /not to stalemate the opponent/, /do not repeat positions/]) {
     assert.match(instructions, advice);
   }
 });
@@ -33,6 +33,41 @@ test('the instructions require Jev to keep its pieces safe from capture', () => 
   assert.match(instructions, /When one of your pieces is attacked, save it/);
   assert.match(instructions, /Do not give check with a piece that the enemy king or another enemy piece can simply capture/);
   assert.ok(instructions.indexOf('Protect your pieces') < instructions.indexOf('Play the strongest move'));
+});
+
+test('the instructions forbid a check that can cost the position', () => {
+  const { instructions } = buildChessQuestion(chessFrame(), 'black').question;
+
+  assert.match(instructions, /Do not give check if it can cost you your position\./);
+  assert.match(instructions, /A check is good only when it leads to checkmate, wins material or clearly improves your position\./);
+  assert.match(instructions, /capturing the checking piece, moving the king or blocking the check/);
+  assert.ok(instructions.indexOf('Protect your pieces') < instructions.indexOf('Do not give check if'));
+  assert.ok(instructions.indexOf('Do not give check if') < instructions.indexOf('Play the strongest move'));
+});
+
+test('the instructions give the chess principles for every part of the game', () => {
+  const { instructions } = buildChessQuestion(chessFrame(), 'white').question;
+
+  for (const section of ['Basics of every move:', 'Opening:', 'Trades and material:', 'Middlegame:', 'Endgame:', 'Fighting spirit:']) {
+    assert.ok(instructions.includes(section), section);
+  }
+  for (const principle of [
+    /first for the opponent and then for yourself/,
+    /defend first, then attack/,
+    /the first move that comes to mind is rarely the strongest/,
+    /Castle early, usually by move 8 to 10/,
+    /Do not take poisoned pawns while you are behind in development/,
+    /pawn 1, knight 3, bishop 3, rook 5, queen 9/,
+    /count the attackers and the defenders of the square/,
+    /trade pieces but not pawns/,
+    /A knight on the edge of the board is weak/,
+    /Do not move the pawns in front of your castled king/,
+    /Put a rook behind a passed pawn, whether the pawn is yours or the opponent's/,
+    /the opposition and the rule of the square/,
+  ]) {
+    assert.match(instructions, principle);
+  }
+  assert.ok(instructions.indexOf('Play the strongest move') < instructions.indexOf('Basics of every move:'));
 });
 
 test('a move description names its capture, castling, promotion and check or mate', () => {
