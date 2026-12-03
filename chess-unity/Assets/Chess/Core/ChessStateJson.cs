@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RaceLab.Chess.Json;
 
 namespace RaceLab.Chess
@@ -18,6 +19,7 @@ namespace RaceLab.Chess
                 .Field("repetitionCount", game.RepetitionCount)
                 .Field("inCheck", position.IsInCheck());
             WriteBoard(json, position);
+            WritePieces(json, "undefendedPieces", position, Attackers.Undefended(position, position.SideToMove));
             WriteHistory(json, game);
             WriteLegalMoves(json, game);
             return json
@@ -70,10 +72,13 @@ namespace RaceLab.Chess
             json.EndArray();
         }
 
-        // "repetitions" counts the earlier appearances of the position the move leads to.
+        // "repetitions" counts the earlier appearances of the position the move leads to. "attackedBy" and
+        // "defendedBy" are the enemy and own pieces that attack the moved piece's square after the move.
         private static void WriteMove(JsonWriter json, ChessGame game, Move move)
         {
             Position position = game.Position;
+            Position after = position.Play(move);
+            Side mover = position.SideToMove;
             string san = San.Of(position, move);
             json.BeginObject()
                 .Field("uci", move.Uci)
@@ -86,8 +91,24 @@ namespace RaceLab.Chess
                 .Field("castle", CastleName(move))
                 .Field("check", san.EndsWith("+") || san.EndsWith("#"))
                 .Field("mate", san.EndsWith("#"))
-                .Field("repetitions", game.TimesSeen(position.Play(move)))
-                .EndObject();
+                .Field("repetitions", game.TimesSeen(after));
+            WritePieces(json, "attackedBy", after, Attackers.Of(after, move.To, mover.Opponent()));
+            WritePieces(json, "defendedBy", after, Attackers.Of(after, move.To, mover));
+            json.EndObject();
+        }
+
+        // Each piece as {"piece":"knight","square":"f3"}.
+        private static void WritePieces(JsonWriter json, string key, Position position, IEnumerable<int> squares)
+        {
+            json.Key(key).BeginArray();
+            foreach (int square in squares)
+            {
+                json.BeginObject()
+                    .Field("piece", Piece.TypeName(Piece.TypeOf(position.PieceAt(square))))
+                    .Field("square", Square.Name(square))
+                    .EndObject();
+            }
+            json.EndArray();
         }
 
         private static string CapturedName(Position position, Move move)

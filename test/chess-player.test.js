@@ -292,6 +292,24 @@ test('a malformed chess frame ends the run with bad-stream', TEST_OPTIONS, async
   assert.equal((await outcome).reason, 'bad-stream');
 });
 
+test('a frame without the attack facts of its moves or its undefended pieces ends the run with bad-stream', TEST_OPTIONS, async () => {
+  const withoutAttackers = { ...chessFrame().legalMoves[0], attackedBy: undefined };
+  const badFrames = [
+    chessFrame({ undefendedPieces: undefined }),
+    chessFrame({ undefendedPieces: [{ piece: 'knight' }] }),
+    chessFrame({ legalMoves: [withoutAttackers] }),
+    chessFrame({ legalMoves: [{ ...withoutAttackers, attackedBy: [], defendedBy: 'none' }] }),
+  ];
+  for (const frame of badFrames) {
+    const game = fakeGame();
+    const { outcome } = start(game, scriptedJev([choose('e2e4')]));
+
+    game.send(frame);
+
+    assert.equal((await outcome).reason, 'bad-stream');
+  }
+});
+
 test('frames of other events are ignored and an ended stream ends the run', TEST_OPTIONS, async () => {
   const game = fakeGame();
   const { outcome } = start(game, scriptedJev([choose('e2e4')]));
