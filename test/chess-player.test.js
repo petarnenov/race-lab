@@ -101,6 +101,28 @@ test('on its turn the agent plays the move Jev chose and the run ends with the g
   assert.equal(jev.calls[0].question.name, 'move');
 });
 
+const chooseWithProbabilities = (choice, probabilities) => ({ ...choose(choice), probabilities });
+
+async function playedMove(extra) {
+  const game = fakeGame();
+  const jev = scriptedJev([chooseWithProbabilities('e2e4', { e2e4: 0.6, g1f3: 0.4 })]);
+  const { outcome, decisions } = start(game, jev, extra);
+  game.send(chessFrame());
+  await waitFor(() => game.posts.length === 1);
+  game.end();
+  await outcome;
+  return { move: game.posts[0].move, confidence: decisions[0].confidence };
+}
+
+test('with sampling the agent plays a move drawn by the probabilities Jev gave', TEST_OPTIONS, async () => {
+  assert.deepEqual(await playedMove({ sampling: true, random: () => 0.9 }), { move: 'g1f3', confidence: 0.4 });
+  assert.deepEqual(await playedMove({ sampling: true, random: () => 0.1 }), { move: 'e2e4', confidence: 0.5 });
+});
+
+test('without sampling the agent plays the move Jev chose whatever the probabilities', TEST_OPTIONS, async () => {
+  assert.deepEqual(await playedMove({ random: () => 0.9 }), { move: 'e2e4', confidence: 0.5 });
+});
+
 test('a move is held until the move delay has passed since its position arrived', TEST_OPTIONS, async () => {
   const game = fakeGame();
   const sleeps = [];
