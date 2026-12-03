@@ -78,7 +78,7 @@ namespace RaceLab.Chess.Tests
         {
             string state = api.Handle("GET", "/state", "").Json;
             Assert.That(state, Does.Contain(
-                "{\"uci\":\"g1f3\",\"san\":\"Nf3\",\"piece\":\"knight\",\"from\":\"g1\",\"to\":\"f3\",\"capture\":null,\"promotion\":null,\"castle\":null,\"check\":false,\"mate\":false,\"repetitions\":0}"));
+                "{\"uci\":\"g1f3\",\"san\":\"Nf3\",\"piece\":\"knight\",\"from\":\"g1\",\"to\":\"f3\",\"capture\":null,\"promotion\":null,\"castle\":null,\"check\":false,\"mate\":false,\"repetitions\":0,\"attackedBy\":[],\"defendedBy\":[{\"piece\":\"pawn\",\"square\":\"e2\"},{\"piece\":\"pawn\",\"square\":\"g2\"}]}"));
         }
 
         [Test]
@@ -95,7 +95,7 @@ namespace RaceLab.Chess.Tests
             }
             string state = api.Handle("GET", "/state", "").Json;
             Assert.That(state, Does.Contain("\"repetitionCount\":1"));
-            Assert.That(state, Does.Contain("\"uci\":\"f6g8\",\"san\":\"Ng8\"").And.Contain("\"mate\":false,\"repetitions\":1}"));
+            Assert.That(state, Does.Contain("\"uci\":\"f6g8\",\"san\":\"Ng8\"").And.Contain("\"mate\":false,\"repetitions\":1,"));
         }
 
         [Test]

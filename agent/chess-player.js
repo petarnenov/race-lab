@@ -33,6 +33,10 @@ function isText(value) {
   return typeof value === 'string';
 }
 
+function isPieceList(value) {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'object' && entry !== null && isText(entry.piece) && isText(entry.square));
+}
+
 function isLegalMove(move) {
   return (
     typeof move === 'object' &&
@@ -40,7 +44,9 @@ function isLegalMove(move) {
     [move.uci, move.san, move.piece, move.from, move.to].every(isText) &&
     typeof move.check === 'boolean' &&
     typeof move.mate === 'boolean' &&
-    Number.isInteger(move.repetitions)
+    Number.isInteger(move.repetitions) &&
+    isPieceList(move.attackedBy) &&
+    isPieceList(move.defendedBy)
   );
 }
 
@@ -58,7 +64,8 @@ function isChessFrame(data) {
     Array.isArray(data.history) &&
     data.history.every(isText) &&
     Array.isArray(data.legalMoves) &&
-    data.legalMoves.every(isLegalMove)
+    data.legalMoves.every(isLegalMove) &&
+    isPieceList(data.undefendedPieces)
   );
 }
 

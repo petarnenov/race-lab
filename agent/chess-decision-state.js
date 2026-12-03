@@ -37,6 +37,23 @@ function describeRepetition(earlier) {
   return parts.join(' ');
 }
 
+function joinNames(names) {
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+function pieceNames(pieces, color) {
+  return joinNames(pieces.map(({ piece, square }) => `the ${color} ${piece} on ${square}`));
+}
+
+// The facts about the moved piece's square after the move; a king never moves onto an attacked square.
+function describeSquareSafety(move, color) {
+  const enemy = opponentOf(color);
+  if (move.piece === 'king') return null;
+  if (move.attackedBy.length === 0) return `On ${move.to} no ${enemy} piece attacks it.`;
+  const defence = move.defendedBy.length === 0 ? `no ${color} piece defends it` : `it is defended by ${pieceNames(move.defendedBy, color)}`;
+  return `On ${move.to} it is attacked by ${pieceNames(move.attackedBy, enemy)}, and ${defence}.`;
+}
+
 function describeMove(move, color) {
   const enemy = opponentOf(color);
   const parts = [`Play ${move.san} (${move.uci}): the ${color} ${move.piece} moves from ${move.from} to ${move.to}.`];
@@ -45,6 +62,8 @@ function describeMove(move, color) {
   if (move.promotion !== null) parts.push(`The pawn is promoted to ${article(move.promotion)} ${move.promotion}.`);
   if (move.mate) parts.push(`It checkmates the ${enemy} king and wins the game.`);
   else if (move.check) parts.push(`It gives check to the ${enemy} king.`);
+  const safety = describeSquareSafety(move, color);
+  if (safety !== null) parts.push(safety);
   if (move.repetitions > 0) parts.push(describeRepetition(move.repetitions));
   return parts.join(' ');
 }
@@ -149,7 +168,10 @@ function instructionsFor(color) {
     'the left, uppercase letters are white pieces, lowercase letters are black pieces, a dot is an empty ' +
     'square; K king, Q queen, R rook, B bishop, N knight, P pawn), the FEN, the moves so far in standard ' +
     'algebraic notation, whether your king is in check and how often the current position has been on the ' +
-    `board. ${RULES} ${PROTECT_PIECES} ${CHECK_ONLY_WHEN_IT_HELPS} ${DEFENDED_CHECKS_AND_EVEN_TRADES} ${QUALITY} ${PRINCIPLES}`
+    'board. The state also lists undefendedPieces: your pieces that the opponent attacks now and that none ' +
+    'of your pieces defends; save them. Each move says which enemy pieces attack the square of the moved ' +
+    'piece after the move and which of your pieces defend it; use these facts to keep your pieces safe and ' +
+    `to judge trades. ${RULES} ${PROTECT_PIECES} ${CHECK_ONLY_WHEN_IT_HELPS} ${DEFENDED_CHECKS_AND_EVEN_TRADES} ${QUALITY} ${PRINCIPLES}`
   );
 }
 
@@ -161,6 +183,7 @@ export function buildChessQuestion(frame, color) {
     fen: frame.fen,
     board: drawBoard(frame.board),
     inCheck: frame.inCheck,
+    undefendedPieces: frame.undefendedPieces.map(({ piece, square }) => `${piece} on ${square}`),
     repetitionCount: frame.repetitionCount,
     lastMove: frame.history.length === 0 ? null : frame.history[frame.history.length - 1],
     moves: numberedHistory(frame.history),

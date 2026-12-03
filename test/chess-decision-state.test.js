@@ -9,7 +9,7 @@ test('the question offers exactly the legal moves, keyed by UCI', () => {
 
   assert.equal(question.name, MOVE_QUESTION_NAME);
   assert.deepEqual(Object.keys(question.criteria), ['e2e4', 'g1f3']);
-  assert.equal(question.criteria.g1f3, 'Play Nf3 (g1f3): the white knight moves from g1 to f3.');
+  assert.equal(question.criteria.g1f3, 'Play Nf3 (g1f3): the white knight moves from g1 to f3. On f3 no black piece attacks it.');
   assert.match(question.instructions, /^You play the white pieces in a game of chess and your goal is to win it by checkmating/);
 });
 
@@ -81,6 +81,36 @@ test('the instructions give the chess principles for every part of the game', ()
   assert.ok(instructions.indexOf('Play the strongest move') < instructions.indexOf('Basics of every move:'));
 });
 
+test('a move says which enemy pieces attack its square afterwards and which own pieces defend it', () => {
+  const frame = chessFrame({
+    legalMoves: [
+      legalMove('f3e5', 'Ne5', { piece: 'knight', attackedBy: [{ piece: 'rook', square: 'e8' }], defendedBy: [{ piece: 'rook', square: 'e1' }] }),
+      legalMove('f3g5', 'Ng5', { piece: 'knight', attackedBy: [{ piece: 'pawn', square: 'h6' }, { piece: 'pawn', square: 'f6' }, { piece: 'queen', square: 'd8' }] }),
+      legalMove('e1f1', 'Kf1', { piece: 'king' }),
+    ],
+  });
+
+  const { criteria } = buildChessQuestion(frame, 'white').question;
+
+  assert.equal(
+    criteria.f3e5,
+    'Play Ne5 (f3e5): the white knight moves from f3 to e5. On e5 it is attacked by the black rook on e8, and it is defended by the white rook on e1.',
+  );
+  assert.equal(
+    criteria.f3g5,
+    'Play Ng5 (f3g5): the white knight moves from f3 to g5. On g5 it is attacked by the black pawn on h6, the black pawn on f6 and the black queen on d8, and no white piece defends it.',
+  );
+  assert.equal(criteria.e1f1, 'Play Kf1 (e1f1): the white king moves from e1 to f1.');
+});
+
+test('the state lists the undefended pieces the opponent attacks and the instructions explain the facts', () => {
+  const { state, question } = buildChessQuestion(chessFrame({ undefendedPieces: [{ piece: 'knight', square: 'c4' }] }), 'white');
+
+  assert.deepEqual(state.undefendedPieces, ['knight on c4']);
+  assert.match(question.instructions, /undefendedPieces: your pieces that the opponent attacks now and that none of your pieces defends/);
+  assert.match(question.instructions, /Each move says which enemy pieces attack the square of the moved piece after the move/);
+});
+
 test('a move description names its capture, castling, promotion and check or mate', () => {
   const frame = chessFrame({
     turn: 'black',
@@ -94,15 +124,15 @@ test('a move description names its capture, castling, promotion and check or mat
 
   const { criteria } = buildChessQuestion(frame, 'black').question;
 
-  assert.equal(criteria.d4e3, 'Play dxe3 (d4e3): the black pawn moves from d4 to e3. It captures the white pawn.');
+  assert.equal(criteria.d4e3, 'Play dxe3 (d4e3): the black pawn moves from d4 to e3. It captures the white pawn. On e3 no white piece attacks it.');
   assert.equal(criteria.e8g8, 'Play O-O (e8g8): the black king moves from e8 to g8. This castles kingside.');
   assert.equal(
     criteria.a2a1q,
-    'Play a1=Q+ (a2a1q): the black pawn moves from a2 to a1. The pawn is promoted to a queen. It gives check to the white king.',
+    'Play a1=Q+ (a2a1q): the black pawn moves from a2 to a1. The pawn is promoted to a queen. It gives check to the white king. On a1 no white piece attacks it.',
   );
   assert.equal(
     criteria.h4f2,
-    'Play Qxf2# (h4f2): the black queen moves from h4 to f2. It captures the white bishop. It checkmates the white king and wins the game.',
+    'Play Qxf2# (h4f2): the black queen moves from h4 to f2. It captures the white bishop. It checkmates the white king and wins the game. On f2 no white piece attacks it.',
   );
 });
 
@@ -137,11 +167,11 @@ test('a move back to an earlier position says how often it was on the board and 
   assert.equal(state.repetitionCount, 2);
   assert.equal(
     question.criteria.g1f3,
-    'Play Nf3 (g1f3): the white knight moves from g1 to f3. It repeats an earlier position: that position has been on the board once, and this move makes it 2 times.',
+    'Play Nf3 (g1f3): the white knight moves from g1 to f3. On f3 no black piece attacks it. It repeats an earlier position: that position has been on the board once, and this move makes it 2 times.',
   );
   assert.match(question.criteria.b1c3, /makes it 3 times\. The opponent may then claim a draw by threefold repetition\.$/);
   assert.match(question.criteria.h1g1, /makes it 5 times\. That ends the game at once in a draw by fivefold repetition\.$/);
-  assert.equal(question.criteria.e2e4, 'Play e4 (e2e4): the white pawn moves from e2 to e4.');
+  assert.equal(question.criteria.e2e4, 'Play e4 (e2e4): the white pawn moves from e2 to e4. On e4 no black piece attacks it.');
   assert.match(question.instructions, /do not repeat positions unless a draw is the best result you can get/);
 });
 

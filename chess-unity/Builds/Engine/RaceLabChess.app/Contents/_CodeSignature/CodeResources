@@ -14,11 +14,11 @@
 		</data>
 		<key>Resources/Data/Managed/RaceLab.Chess.Core.dll</key>
 		<data>
-		YOe1ZqbLAyb9GIb1nwaUqmVnKOk=
+		atJFEStaKFC4FzjTJuozMKlzVo4=
 		</data>
 		<key>Resources/Data/Managed/RaceLab.Chess.Server.dll</key>
 		<data>
-		/YbAQy/kNFFzPBhdqxmGSa3gPHs=
+		Pcf5XWk+hTVn/EG6EfsEPP1PI7w=
 		</data>
 		<key>Resources/Data/Managed/System.Buffers.dll</key>
 		<data>
@@ -486,15 +486,15 @@
 		</data>
 		<key>Resources/Data/boot.config</key>
 		<data>
-		8KWXU1Ic8gZycIfp5HeuaaYJM8I=
+		BIMjcyqGPq+MQANYSfPn/3TcpsE=
 		</data>
 		<key>Resources/Data/globalgamemanagers</key>
 		<data>
-		fQF9s49oWx+uhfkoCY3o9YZV4jg=
+		3YqOfBzLqPJCq5wNoWtwxDEkfcw=
 		</data>
 		<key>Resources/Data/globalgamemanagers.assets</key>
 		<data>
-		Hg3RFAoL9ZOOHYEZK1p52cdKX2Q=
+		QgYfGh38XB8oYuj5opAkEf1tRb4=
 		</data>
 		<key>Resources/Data/globalgamemanagers.assets.resS</key>
 		<data>
@@ -502,7 +502,7 @@
 		</data>
 		<key>Resources/Data/level0</key>
 		<data>
-		jVVA2QWenyTXL9KZH98tNgDJ7DQ=
+		0f4/NLQUS8+2JOe1eZuwpMqUlYc=
 		</data>
 		<key>Resources/Data/resources.assets</key>
 		<data>
@@ -510,7 +510,7 @@
 		</data>
 		<key>Resources/Data/sharedassets0.assets</key>
 		<data>
-		4qhSR3tGbjUO19YNqR1ykuc7yek=
+		ZxFMA3Rlh2zaHlDhsO1IWH/6Iwc=
 		</data>
 		<key>Resources/Data/sharedassets0.assets.resS</key>
 		<data>
@@ -715,14 +715,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			Dj8adUEoAbigmXoBbIL9hzPMR/pE+2DRaGiNL+D2ifc=
+			iWL9ElRlbR9fIPVKbHRPQDMKWQ4eYEA/+ILKTxq/C+Y=
 			</data>
 		</dict>
 		<key>Resources/Data/Managed/RaceLab.Chess.Server.dll</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			m9eARusR/tXN2xjge7NrqMdzffhf2HnRNcz+xWqbIfU=
+			BsrXeDULCnLJ+w7xQp6O8f03KSj5CM+reW/P6oj04e8=
 			</data>
 		</dict>
 		<key>Resources/Data/Managed/System.Buffers.dll</key>
@@ -1541,21 +1541,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			fmCSZTMhPxSlSObHb3SLj32+QfoHwq0LovBApZPfeLE=
+			YIUIq2JQCUAKX4j/x06PYpZSnObqGUltmF5bHNxpwV4=
 			</data>
 		</dict>
 		<key>Resources/Data/globalgamemanagers</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			1NTqDSXIc3l8K+juiY9fk9Tr9HCwBpNm56AoG2D/4Mk=
+			pNJWPQdkvqNA3mThPLgKZXzInM/CSw4mKz+9wwyCeBI=
 			</data>
 		</dict>
 		<key>Resources/Data/globalgamemanagers.assets</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			KbYKr3IjeQ2M8YefYu74UnzgjNkx338F5prVIOUSzsQ=
+			Z/ShNyU7cZYPGPDhpCZiQz9KkEUNPuOTpfkNoK0AJ8I=
 			</data>
 		</dict>
 		<key>Resources/Data/globalgamemanagers.assets.resS</key>
@@ -1569,7 +1569,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			Fq/mfrcrOweLbU9kv/ZI3GxZOVsSQZLItcmm9+CJ6J4=
+			+RHfPXaD9Z4KnnCa2oZ0SH62VLGB0ujtZTkgoHwBUi8=
 			</data>
 		</dict>
 		<key>Resources/Data/resources.assets</key>
@@ -1583,7 +1583,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			D75N89O6n21XHS9vSLEuUAt36NVxj/yoaAzOvW6NpdA=
+			s+3PZReG+klkBpSuZ2MNLr/XcVXthQfHMQXDIO/4wUU=
 			</data>
 		</dict>
 		<key>Resources/Data/sharedassets0.assets.resS</key>
