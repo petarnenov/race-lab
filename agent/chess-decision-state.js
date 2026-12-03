@@ -95,6 +95,15 @@ const CHECK_ONLY_WHEN_IT_HELPS =
   'better squares, or leaves your pieces worse placed or your king less safe than before. When no check ' +
   'is clearly good, play a quiet move that improves your position instead.';
 
+// A check with an undefended piece and an uneven trade were Jev's costliest habits, so both are rules.
+const DEFENDED_CHECKS_AND_EVEN_TRADES =
+  'Give check only with a piece that is defended by another of your pieces, so that the opponent cannot ' +
+  'take the checking piece for free; never give check with an undefended piece. Every trade must be even ' +
+  'or in your favour. Grade the pieces: pawn 1, knight 3, bishop 3, rook 5, queen 9; the king cannot be ' +
+  'traded. Before a capture, or a move that lets the opponent capture, follow every capture on that ' +
+  'square to its end and add up the grades of the pieces you win and of the pieces you lose. Play the ' +
+  'move only when the sum you win is equal to or greater than the sum you lose.';
+
 // What a strong move looks like, so that Jev plays to win and not only legally.
 const QUALITY =
   'Play the strongest move you can find, with the aim of winning the game. Play a move described as ' +
@@ -140,7 +149,7 @@ function instructionsFor(color) {
     'the left, uppercase letters are white pieces, lowercase letters are black pieces, a dot is an empty ' +
     'square; K king, Q queen, R rook, B bishop, N knight, P pawn), the FEN, the moves so far in standard ' +
     'algebraic notation, whether your king is in check and how often the current position has been on the ' +
-    `board. ${RULES} ${PROTECT_PIECES} ${CHECK_ONLY_WHEN_IT_HELPS} ${QUALITY} ${PRINCIPLES}`
+    `board. ${RULES} ${PROTECT_PIECES} ${CHECK_ONLY_WHEN_IT_HELPS} ${DEFENDED_CHECKS_AND_EVEN_TRADES} ${QUALITY} ${PRINCIPLES}`
   );
 }
 
