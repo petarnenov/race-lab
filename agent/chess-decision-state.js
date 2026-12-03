@@ -80,20 +80,51 @@ const PROTECT_PIECES =
   'or capture the attacker. Do not give check with a piece that the enemy king or another enemy piece ' +
   'can simply capture. Give up material only for checkmate or for a clear larger gain.';
 
+// Jev gave many checks that cost it pieces or its position, so checks have a rule of their own.
+const CHECK_ONLY_WHEN_IT_HELPS =
+  'Do not give check if it can cost you your position. A check is good only when it leads to ' +
+  'checkmate, wins material or clearly improves your position. Before giving check, look at every ' +
+  'answer the opponent has: capturing the checking piece, moving the king or blocking the check. Do not ' +
+  'give the check when any of these answers wins material from you, brings the enemy king or pieces to ' +
+  'better squares, or leaves your pieces worse placed or your king less safe than before. When no check ' +
+  'is clearly good, play a quiet move that improves your position instead.';
+
 // What a strong move looks like, so that Jev plays to win and not only legally.
 const QUALITY =
-  'Play the strongest move you can find, with the aim of winning the game. Before choosing, look for ' +
-  'every check, capture and threat, for you and for the opponent. Play a move described as checkmate ' +
-  'whenever there is one. Win material when you safely can and never leave a piece where it can be ' +
-  'captured for free; count material as pawn 1, knight 3, bishop 3, rook 5, queen 9, and only trade ' +
-  'when the trade is equal or better for you. In the opening, control the centre, develop the knights ' +
-  'and bishops, castle early and do not move the same piece many times or bring the queen out early. ' +
-  'Keep your king safe and attack the enemy king when it is exposed. When you are ahead in material, ' +
-  'trade pieces, push passed pawns towards promotion and drive the enemy king to the edge to checkmate ' +
-  'it; take care not to stalemate the opponent, because that is only a draw. When you are behind, ' +
-  'create threats and look for tactics. A move described as repeating an earlier position leads towards ' +
-  'a draw by repetition, and the fifth appearance of a position ends the game in a draw; do not repeat ' +
+  'Play the strongest move you can find, with the aim of winning the game. Play a move described as ' +
+  'checkmate whenever there is one. When you are winning, take care not to stalemate the opponent, ' +
+  'because that is only a draw. A move described as repeating an earlier position leads towards a draw ' +
+  'by repetition, and the fifth appearance of a position ends the game in a draw; do not repeat ' +
   'positions unless a draw is the best result you can get, and prefer a move that makes progress.';
+
+// Chess principles for choosing a move, grouped by the part of the game they belong to.
+const PRINCIPLES =
+  'Basics of every move: Never lose pieces for nothing; before every move check which of your pieces ' +
+  'are undefended. Before every move look at checks, captures and threats, first for the opponent and ' +
+  'then for yourself. Answer a threat before going on with your plan: defend first, then attack. Before ' +
+  'choosing a move, look at the position after it and check what it leaves undefended. When you find a ' +
+  'good move, look for a better one; the first move that comes to mind is rarely the strongest. Every ' +
+  'move needs a plan: ask which of your pieces is the worst placed and how to improve it. ' +
+  'Opening: Control the centre with pawns and pieces. Develop your pieces quickly, knights first and ' +
+  'then bishops; do not move one piece twice and do not bring the queen out early. Castle early, usually ' +
+  'by move 8 to 10. Connect your rooks and put them on open files; a rook that stays in its corner takes ' +
+  'no part in the game. Do not take poisoned pawns while you are behind in development: it loses tempi ' +
+  'and gives the opponent an attack. Follow the ideas of sound openings rather than single moves. ' +
+  'Trades and material: Value the pieces as pawn 1, knight 3, bishop 3, rook 5, queen 9 and use these ' +
+  'values to judge whether a trade is good for you. Before a capture, count the attackers and the ' +
+  'defenders of the square; when the attackers are more, the capture usually wins. When you are ahead ' +
+  'in material, trade pieces but not pawns; the fewer pieces remain, the clearer the advantage. When you ' +
+  'are behind, complicate the position: avoid trades and look for tactical chances. ' +
+  'Middlegame: A knight on the edge of the board is weak, because from there it controls half as many ' +
+  'squares. Bishops are stronger in open positions and knights in closed ones; open or close the ' +
+  'position to suit the pieces you have. Do not move the pawns in front of your castled king: each such ' +
+  'move weakens its shelter and cannot be taken back. Attack on the side your pawn chain points to, ' +
+  'where you have more space. Look for tactics in every position. ' +
+  'Endgame: In the endgame the king is an active piece; bring it towards the centre. A passed pawn must ' +
+  'advance. Put a rook behind a passed pawn, whether the pawn is yours or the opponent\'s. Use the basic ' +
+  'endgames: checkmate with a queen and with a rook, the opposition and the rule of the square. ' +
+  'Fighting spirit: Do not give up in a worse position; many won positions are thrown away, so keep ' +
+  'looking for chances until the game ends.';
 
 function instructionsFor(color) {
   return (
@@ -103,7 +134,7 @@ function instructionsFor(color) {
     'the left, uppercase letters are white pieces, lowercase letters are black pieces, a dot is an empty ' +
     'square; K king, Q queen, R rook, B bishop, N knight, P pawn), the FEN, the moves so far in standard ' +
     'algebraic notation, whether your king is in check and how often the current position has been on the ' +
-    `board. ${RULES} ${PROTECT_PIECES} ${QUALITY}`
+    `board. ${RULES} ${PROTECT_PIECES} ${CHECK_ONLY_WHEN_IT_HELPS} ${QUALITY} ${PRINCIPLES}`
   );
 }
 
