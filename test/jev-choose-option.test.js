@@ -28,8 +28,38 @@ test('chooseOption asks the named question and returns the chosen criterion', as
 
   const result = await client.chooseOption({ fen: 'x' }, QUESTION);
 
-  assert.deepEqual(result, { ok: true, choice: 'g1f3', confidence: 0.4, model: 'jev-1', usage: { inputTokens: 10, outputTokens: 2 } });
+  assert.deepEqual(result, {
+    ok: true,
+    choice: 'g1f3',
+    confidence: 0.4,
+    probabilities: null,
+    model: 'jev-1',
+    usage: { inputTokens: 10, outputTokens: 2 },
+  });
   assert.deepEqual(sent[0].questions, { move: { type: 'choice', instructions: 'Choose a move.', criteria: QUESTION.criteria } });
+});
+
+test('chooseOption returns the probability Jev gave each option', async () => {
+  const body = answer('e2e4');
+  body.answers.move.probabilities = { e2e4: 0.7, g1f3: 0.3 };
+  const { client } = clientAnswering(body);
+
+  const result = await client.chooseOption({}, QUESTION);
+
+  assert.deepEqual(result.probabilities, { e2e4: 0.7, g1f3: 0.3 });
+});
+
+test('chooseOption ignores probabilities for unknown options or that are not numbers from 0 up', async () => {
+  for (const probabilities of [{ e2e5: 0.5 }, { e2e4: -0.1 }, { e2e4: '0.5' }, { e2e4: null }, {}, [0.5], 'high']) {
+    const body = answer('e2e4');
+    body.answers.move.probabilities = probabilities;
+    const { client } = clientAnswering(body);
+
+    const result = await client.chooseOption({}, QUESTION);
+
+    assert.equal(result.ok, true);
+    assert.equal(result.probabilities, null, JSON.stringify(probabilities));
+  }
 });
 
 test('chooseOption refuses a choice outside the criteria', async () => {

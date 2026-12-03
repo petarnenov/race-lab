@@ -1,4 +1,5 @@
 import { buildChessQuestion } from './chess-decision-state.js';
+import { drawMove } from './chess-move-sampling.js';
 import { FrameError, readFrames } from './event-frames.js';
 
 export const CHESS_COLORS = Object.freeze(['white', 'black']);
@@ -61,11 +62,18 @@ function isChessFrame(data) {
   );
 }
 
-function toAnswer(result, criteria) {
+// The reported confidence is Jev's for the move played: its confidence for its own choice, or the
+// probability it gave a drawn move.
+function confidenceFor(result, move) {
+  const confidence = move === result.choice ? result.confidence : result.probabilities?.[move];
+  return Number.isFinite(confidence) ? confidence : null;
+}
+
+function toAnswer(result, criteria, chooseMove) {
   if (typeof result === 'object' && result !== null) {
     if (result.ok === true && Object.hasOwn(criteria, result.choice)) {
-      const confidence = Number.isFinite(result.confidence) ? result.confidence : null;
-      return { ok: true, move: result.choice, confidence };
+      const move = chooseMove(result, Object.keys(criteria));
+      return { ok: true, move, confidence: confidenceFor(result, move) };
     }
     if (result.ok === false && CLIENT_FAILURE_REASONS.includes(result.reason)) {
       return { ok: false, reason: result.reason };
@@ -119,8 +127,11 @@ function createChessRun({
   now = () => performance.now(),
   sleep = abortableSleep,
   moveDelayMs = 0,
+  sampling = false,
+  random = Math.random,
   signal,
 }) {
+  const chooseMove = sampling ? (result, moves) => drawMove(result, moves, random) : (result) => result.choice;
   const tally = createTally();
   const controller = new AbortController();
   let settleOutcome;
@@ -253,7 +264,7 @@ function createChessRun({
       throw new RunFailure('internal-error');
     }
     if (closed) return;
-    const answer = { ...toAnswer(result, question.criteria), answeredAt: now() };
+    const answer = { ...toAnswer(result, question.criteria, chooseMove), answeredAt: now() };
     await settleAnswer(call, answer);
   }
 
@@ -311,7 +322,8 @@ function createChessRun({
 }
 
 // Plays one colour of the current chess game, or of the next one when the current game is over,
-// until that game ends. Jev chooses every move of the colour among the legal moves of the position.
+// until that game ends. Jev chooses every move of the colour among the legal moves of the position;
+// with sampling the move is drawn among Jev's best rated moves by the probabilities Jev gave them.
 export async function playChessRun(options) {
   try {
     return await createChessRun(options).play();

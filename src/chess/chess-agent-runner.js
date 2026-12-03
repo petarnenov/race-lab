@@ -44,6 +44,7 @@ export function createChessAgentRunner({
       color,
       jev: buildJev(config),
       moveDelayMs: config.moveDelayMs,
+      sampling: config.jevSampling,
       onDecision: (decision) => broadcastEvent('chess-decision', { run, ...decision }),
       signal,
     });

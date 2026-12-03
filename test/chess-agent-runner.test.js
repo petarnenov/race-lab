@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createChessAgentRunner } from '../src/chess/chess-agent-runner.js';
 
-const CONFIG = { jevBaseUrl: 'https://jev.test', jevModel: 'jev-latest', jevTimeoutMs: 15000 };
+const CONFIG = { jevBaseUrl: 'https://jev.test', jevModel: 'jev-latest', jevTimeoutMs: 15000, moveDelayMs: 1000, jevSampling: true };
 
 function setup({ env = { JEV_MAF_LAB: 'key' }, config = { ok: true, config: CONFIG } } = {}) {
   const events = [];
@@ -39,6 +39,8 @@ test('one agent per colour can play at the same time', async () => {
   assert.deepEqual(plays.map((play) => play.options.color), ['white', 'black']);
   assert.equal(plays[0].options.gameUrl, 'http://127.0.0.1:3000');
   assert.equal(plays[0].options.jev.options.timeoutMs, 15000);
+  assert.equal(plays[0].options.moveDelayMs, 1000);
+  assert.equal(plays[0].options.sampling, true);
   assert.deepEqual(events.map((event) => event.data), [
     { run: 1, color: 'white', status: 'started' },
     { run: 2, color: 'black', status: 'started' },

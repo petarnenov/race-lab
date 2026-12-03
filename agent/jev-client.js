@@ -63,6 +63,14 @@ function isPlainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
+// Jev may give a probability per option; anything but finite non-negative numbers for known options is ignored.
+function readProbabilities(value, choices) {
+  if (!isPlainObject(value)) return null;
+  const entries = Object.entries(value);
+  const valid = entries.every(([option, probability]) => choices.includes(option) && Number.isFinite(probability) && probability >= 0);
+  return valid && entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
 function toChoiceResult(parsed, questionName, choices) {
   if (!isPlainObject(parsed)) return null;
   const { model, answers, usage } = parsed;
@@ -81,6 +89,7 @@ function toChoiceResult(parsed, questionName, choices) {
     ok: true,
     choice,
     confidence,
+    probabilities: readProbabilities(answer.probabilities, choices),
     model,
     usage: { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens },
   };
@@ -177,7 +186,7 @@ export function createJevClient({
   async function chooseDirection(state) {
     const result = await chooseOption(state, DIRECTION_QUESTION);
     if (!result.ok) return result;
-    const { choice, ...rest } = result;
+    const { choice, probabilities, ...rest } = result;
     return { ...rest, direction: choice };
   }
 

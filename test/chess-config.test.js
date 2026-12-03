@@ -30,6 +30,7 @@ test('the chess player waits up to 15 seconds for Jev unless CHESS_JEV_TIMEOUT_M
     jevModel: 'jev-latest',
     jevTimeoutMs: 15000,
     moveDelayMs: 1000,
+    jevSampling: true,
   });
   assert.equal(readChessPlayerConfig({ CHESS_JEV_TIMEOUT_MS: '2500' }).config.jevTimeoutMs, 2500);
   assert.deepEqual(readChessPlayerConfig({ CHESS_JEV_TIMEOUT_MS: '60001' }), {
