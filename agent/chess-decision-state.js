@@ -55,19 +55,25 @@ const RULES =
   'The king moves one square in any direction. The queen moves any number of squares along a rank, a ' +
   'file or a diagonal; the rook along a rank or a file; the bishop along a diagonal. None of these may ' +
   'jump over a piece. The knight moves in an L shape, two squares one way and one square to the side, and ' +
-  'may jump over pieces. A pawn moves one square forward, or two from its starting rank when both squares ' +
-  'are empty, and captures one square diagonally forward. A pawn that has just moved two squares can be ' +
-  'captured en passant by an enemy pawn beside it, on the very next move only, as if it had moved one ' +
-  'square. A pawn that reaches the last rank is promoted to a queen, rook, bishop or knight. Castling moves ' +
-  'the king two squares towards a rook and that rook to the square the king crossed; it needs a king and ' +
-  'rook that have never moved, empty squares between them, and a king that is not in check and does not ' +
-  'cross or land on an attacked square. A piece captures by moving to the square of an enemy piece. ' +
-  'No move may leave or put the own king in check. A king in check with no legal move is checkmated and ' +
-  'loses. A player with no legal move whose king is not in check is stalemated, and the game is a draw. ' +
-  'The game is also drawn when neither side can ever checkmate (for example king against king, or king ' +
-  'and one bishop or knight against king), when the same position appears for the fifth time, or after ' +
-  '75 moves by each side without a capture or a pawn move; from the third appearance of a position or ' +
-  'after 50 such moves the player to move may claim a draw.';
+  'may jump over pieces. A pawn moves straight forward one square to an empty square, or two squares from ' +
+  'its starting rank when both squares are empty; it captures only one square diagonally forward, never ' +
+  'straight ahead. A pawn that has just moved two squares can be captured en passant by an enemy pawn ' +
+  'standing beside it, on the very next move only, as if it had moved one square. A pawn that reaches the ' +
+  'last rank must be promoted, in the same move, to a queen, rook, bishop or knight of its own colour. ' +
+  'Castling moves the king two squares towards a rook and that rook to the square the king crossed; it ' +
+  'needs a king and rook that have never moved, empty squares between them, and a king that is not in ' +
+  'check and does not cross or land on an attacked square. A piece captures by moving to the square of an ' +
+  'enemy piece, which leaves the board; no piece may move to a square held by a piece of its own colour. ' +
+  'No move may leave or put the own king in check. When a player\'s king is in check and that player has ' +
+  'no legal move at all (no king move, no capture of the checking piece and no block), the player is ' +
+  'checkmated and loses. A player with no legal move whose king is not in check is stalemated, and the ' +
+  'game is a draw. The game is also drawn when neither side can ever checkmate (for example king against ' +
+  'king, or king and one bishop or knight against king), when the same position appears for the fifth ' +
+  'time, or after 75 moves by each side without a capture or a pawn move, unless the last of those moves ' +
+  'is checkmate. Positions are the same when the same pieces stand on the same squares, the same player ' +
+  'is to move and the same castling and en passant captures are possible. From the third appearance of a ' +
+  'position, or after 50 moves by each side without a capture or a pawn move, the player to move may claim ' +
+  'a draw.';
 
 // Losing pieces for nothing was Jev's most common mistake, so keeping them safe is a requirement of its own.
 const PROTECT_PIECES =
