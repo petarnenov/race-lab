@@ -17,7 +17,7 @@ test('the instructions state the rules of chess and ask for strong moves that ai
   const { instructions } = buildChessQuestion(chessFrame(), 'black').question;
 
   assert.match(instructions, /^You play the black pieces/);
-  for (const rule of [/Rules \(FIDE Laws of Chess\)/, /en passant/, /promoted to a queen, rook, bishop or knight/, /Castling moves the king two squares/, /No move may leave or put the own king in check/, /stalemated, and the game is a draw/, /fifth time/, /75 moves/, /claim a draw/]) {
+  for (const rule of [/Rules \(FIDE Laws of Chess\)/, /en passant/, /must be promoted, in the same move, to a queen, rook, bishop or knight of its own colour/, /Castling moves the king two squares/, /No move may leave or put the own king in check/, /stalemated, and the game is a draw/, /fifth time/, /75 moves/, /claim a draw/, /no legal move at all \(no king move, no capture of the checking piece and no block\)/, /unless the last of those moves is checkmate/, /it captures only one square diagonally forward, never straight ahead/, /of its own colour/, /the same castling and en passant captures are possible/]) {
     assert.match(instructions, rule);
   }
   for (const advice of [/Play the strongest move you can find, with the aim of winning the game/, /not to stalemate the opponent/, /do not repeat positions/]) {
