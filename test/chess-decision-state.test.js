@@ -45,6 +45,17 @@ test('the instructions forbid a check that can cost the position', () => {
   assert.ok(instructions.indexOf('Do not give check if') < instructions.indexOf('Play the strongest move'));
 });
 
+test('the instructions require a defended checking piece and trades that are even or better', () => {
+  const { instructions } = buildChessQuestion(chessFrame(), 'white').question;
+
+  assert.match(instructions, /Give check only with a piece that is defended by another of your pieces/);
+  assert.match(instructions, /never give check with an undefended piece/);
+  assert.match(instructions, /Grade the pieces: pawn 1, knight 3, bishop 3, rook 5, queen 9; the king cannot be traded\./);
+  assert.match(instructions, /Play the move only when the sum you win is equal to or greater than the sum you lose\./);
+  assert.ok(instructions.indexOf('Do not give check if') < instructions.indexOf('Give check only with a piece'));
+  assert.ok(instructions.indexOf('Give check only with a piece') < instructions.indexOf('Play the strongest move'));
+});
+
 test('the instructions give the chess principles for every part of the game', () => {
   const { instructions } = buildChessQuestion(chessFrame(), 'white').question;
 
