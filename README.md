@@ -118,6 +118,7 @@ The Snake tab opens on a 3D board, a Unity WebGL player (`snake-unity/`, Unity 6
 
 - The board is a view of the same server game: it reads the `snake` and `mouse` events of `GET /api/events` and sends `POST /api/direction` and `POST /api/game`. The rules, the poisonous mouse, the Max Score, the agent run and its decision log are those of the 2D game.
 - With the board focused, the arrow keys or WASD steer and Space or Enter starts or restarts the game, like the Start / Restart button. It shows the score, the Max Score, the status texts and the notices of the 2D page.
+- The camera: the mouse wheel or + and − zoom in toward the snake's head and out, a mouse drag turns the view around the arena, C switches between the arena view and a camera behind the head, and R resets the view.
 - `npm run snake3d:build` builds the player into `snake-unity/Builds/WebGL/`. Without a build `/snake3d/` answers 404 `{"error":"snake-board-not-built"}` and the 2D canvas still works.
 - `SNAKE_BOARD_DIR` names another build directory (default `snake-unity/Builds/WebGL/`).
 - `UNITY_EDITOR` names the editor binary for `snake3d:build` and `snake3d:test`; the default is the Unity Hub path of 6000.6.11f1 on macOS or Linux.

@@ -69,6 +69,7 @@ namespace RaceLab.Snake.Editor
             Lit("Mouse", BoardLook.MouseColor, metallic: 0.1f, smoothness: 0.75f, BoardLook.MouseColor);
             Lit("Poison", BoardLook.PoisonColor, metallic: 0.1f, smoothness: 0.75f, BoardLook.PoisonColor);
             AdditiveParticle("Particle", WriteSoftDot());
+            Skin(WriteSkinPattern());
         }
 
         private static void WriteMeshes()
@@ -100,6 +101,72 @@ namespace RaceLab.Snake.Editor
             material.enableInstancing = true;
             Replace(material, $"{MaterialFolder}/{name}.mat");
         }
+
+        private static void Skin(Texture2D pattern)
+        {
+            var material = new Material(Shader.Find(LitShader)) { name = "Skin" };
+            material.SetTexture("_BaseMap", pattern);
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Metallic", 0.1f);
+            material.SetFloat("_Smoothness", 0.5f);
+            material.SetTexture("_EmissionMap", pattern);
+            material.SetColor("_EmissionColor", Color.white);
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            Replace(material, $"{MaterialFolder}/Skin.mat");
+        }
+
+        // A viper's skin, one repeat for two cells of length: u runs around the body with the back at 0,
+        // v along it. A dark zigzag runs down the back between bright edges, dark blotches mark the flanks,
+        // the belly is pale and every scale is outlined.
+        private static Texture2D WriteSkinPattern()
+        {
+            const int width = 256;
+            const int height = 512;
+            var path = $"{RenderingFolder}/SkinPattern.png";
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                texture.SetPixel(x, y, SkinColor((x + 0.5f) / width, (y + 0.5f) / height));
+            }
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.mipmapEnabled = true;
+            importer.anisoLevel = 8;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Color SkinColor(float u, float v)
+        {
+            var aroundFromBack = u < 0.5f ? u : u - 1f;
+            var towardBelly = Mathf.Abs(aroundFromBack) * 2f;
+            var zigzag = 0.14f * Triangle(v * 4f);
+            var fromStripe = Mathf.Abs(aroundFromBack * 2f - zigzag);
+
+            Color color;
+            if (towardBelly > 0.72f) color = new Color(0.78f, 0.82f, 0.48f);
+            else if (fromStripe < 0.13f) color = new Color(0.03f, 0.1f, 0.05f);
+            else if (fromStripe < 0.19f) color = new Color(0.7f, 1f, 0.35f);
+            else color = new Color(0.16f, 0.62f, 0.24f);
+
+            var blotchV = Mathf.Repeat(v * 4f + 0.5f, 1f) - 0.5f;
+            var blotchU = towardBelly - 0.5f;
+            if (blotchV * blotchV / 0.03f + blotchU * blotchU / 0.012f < 1f) color = new Color(0.04f, 0.16f, 0.07f);
+
+            var row = Mathf.Floor(v * 48f);
+            var scaleU = Mathf.Repeat(u * 24f + (row % 2f) * 0.5f, 1f) - 0.5f;
+            var scaleV = Mathf.Repeat(v * 48f, 1f) - 0.5f;
+            var rim = Mathf.Clamp01((Mathf.Max(Mathf.Abs(scaleU), Mathf.Abs(scaleV)) - 0.36f) * 7f);
+            return Color.Lerp(color, color * 0.55f, rim);
+        }
+
+        // -1 to 1 and back once per unit.
+        private static float Triangle(float x) => 1f - 4f * Mathf.Abs(Mathf.Repeat(x, 1f) - 0.5f);
 
         private static void AdditiveParticle(string name, Texture2D texture)
         {
