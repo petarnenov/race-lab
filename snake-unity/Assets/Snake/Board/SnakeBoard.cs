@@ -41,7 +41,7 @@ namespace RaceLab.Snake.Board
             if (Controls.StartPressed()) SnakeBridge.Post(ReceiverName, "/api/game", "{}");
         }
 
-        private void LateUpdate() => cameraRig.Follow(snake.HeadPosition, Time.deltaTime);
+        private void LateUpdate() => cameraRig.Follow(snake.HeadPosition, snake.HeadFacing, Time.deltaTime);
 
         // Called by the bridge with the JSON of a "snake" event.
         public void OnSnake(string json)
@@ -58,6 +58,7 @@ namespace RaceLab.Snake.Board
             if (!Frames.TryParseMouse(json, out var frame)) return;
             model.ApplyMouse(frame);
             mouse.Show(frame.Mouse);
+            snake.SetPrey(BoardGrid.ToWorld(frame.Mouse));
             poison.Show(frame.Poison);
         }
 

@@ -22,6 +22,7 @@ namespace RaceLab.Snake.Board
         public Material Tile { get; } = Load("Tile");
         public Material Glow { get; } = Load("Glow");
         public Material Snake { get; } = Load("Snake");
+        public Material Skin { get; } = Load("Skin");
         public Material Eye { get; } = Load("Eye");
         public Material Pupil { get; } = Load("Pupil");
         public Material Mouse { get; } = Load("Mouse");

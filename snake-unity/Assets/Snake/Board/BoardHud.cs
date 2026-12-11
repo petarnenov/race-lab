@@ -8,6 +8,7 @@ namespace RaceLab.Snake.Board
     {
         private const float NoticeSeconds = 4f;
         private const string KeyHelp = "Arrows / WASD steer   ·   Space / Enter: Start / Restart";
+        private const string ViewHelp = "Wheel / + − zoom   ·   drag: turn   ·   C: chase cam   ·   R: reset view";
 
         private BoardModel model;
         private Font font;
@@ -48,6 +49,7 @@ namespace RaceLab.Snake.Board
                 var color = model.Status == GameStatus.Over ? new Color(1f, 0.35f, 0.4f) : new Color(0.55f, 0.95f, 1f);
                 Glow(new Rect(0, height * 0.36f, width, unit * 3.5f), title, big, TextAnchor.MiddleCenter, color);
                 Glow(new Rect(0, height * 0.36f + unit * 3.6f, width, unit * 1.6f), KeyHelp, small, TextAnchor.MiddleCenter, new Color(0.8f, 0.85f, 1f));
+                Glow(new Rect(0, height * 0.36f + unit * 5.2f, width, unit * 1.6f), ViewHelp, small, TextAnchor.MiddleCenter, new Color(0.7f, 0.75f, 0.95f));
             }
             if (notice != null && Time.time - noticeAt < NoticeSeconds)
             {
