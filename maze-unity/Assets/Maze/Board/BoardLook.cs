@@ -12,7 +12,7 @@ namespace RaceLab.Maze.Board
         public static readonly Color DoorColor = new Color(1f, 0.45f, 0.8f);
         public static readonly Color PelletColor = new Color(1f, 0.9f, 0.65f);
         public static readonly Color PowerColor = new Color(0.55f, 1f, 0.95f);
-        public static readonly Color PlayerColor = new Color(1f, 0.8f, 0.25f);
+        public static readonly Color PlayerColor = new Color(1f, 0.42f, 0.58f);
         public static readonly Color FrightenedColor = new Color(0.6f, 0.78f, 1f);
         public static readonly Color FlickerColor = new Color(0.95f, 0.97f, 1f);
         public static readonly Color DeathColor = new Color(1f, 0.15f, 0.2f);

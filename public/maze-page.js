@@ -37,6 +37,7 @@ const decisionsElement = document.getElementById('maze-decisions');
 const startButton = document.getElementById('maze-start');
 const jevButton = document.getElementById('maze-jev');
 const stopJevButton = document.getElementById('maze-stop-jev');
+const fullscreenButton = document.getElementById('maze-fullscreen');
 
 const controls = createMazeControls({ fetch: window.fetch.bind(window) });
 let view = initialView();
@@ -123,6 +124,17 @@ stopJevButton.addEventListener('click', async () => {
   const result = await controls.stopAgent();
   showNotice(result);
   updateAgent((current) => markStopAnswered(current, result));
+});
+
+// The Unity canvas itself goes full screen, so the board renders at the size of the screen; Esc leaves.
+fullscreenButton.addEventListener('click', async () => {
+  const canvas = boardFrame.contentDocument?.querySelector('canvas') ?? boardFrame;
+  try {
+    await canvas.requestFullscreen();
+    boardFrame.focus();
+  } catch {
+    noticeElement.textContent = 'Full screen is not available';
+  }
 });
 
 // The Unity player is loaded the first time the tab is shown, not with the page.

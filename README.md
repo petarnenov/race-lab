@@ -228,6 +228,8 @@ Jev is told the rules of the arena (size, speed, turn rate, how snakes die, grow
 The Maze tab (`#maze`) is a maze chase: an orb eats its way through a maze while four drone-like chasers, Ember, Tide, Moss and Dusk, hunt it. The game runs on the server; the board is a Unity WebGL player (`maze-unity/`, Unity 6000.6.11f1, Universal Render Pipeline) served under `/maze/`. The maze, the chasers and the look are this project's own.
 
 - **Start** (or **Restart**) starts a new game. The arrow keys or WASD steer, on the page and on the board; a turn is remembered and taken at the first opening. The page shows the score, the Max Score, the lives, the level and the status.
+- The camera follows the player. The mouse wheel or + and − zoom in and out (zoomed all the way out it shows the whole maze), a mouse drag turns the view around the maze, C switches between the maze view and a camera behind the player, and R resets the view.
+- F on the board or the **Full screen** button shows the board full screen; Esc leaves.
 - **Play with Jev** lets the Jev agent play a new game until it is over; **Stop Jev** stops it. The keys still steer while Jev plays, and the decision log lists every answer.
 - `npm run maze:build` builds the player into `maze-unity/Builds/WebGL/` (`MAZE_BOARD_DIR` names another directory). Without a build `/maze/` answers 404 `{"error":"maze-board-not-built"}`.
 

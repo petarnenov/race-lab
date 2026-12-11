@@ -37,6 +37,12 @@ namespace RaceLab.Maze.Board
             var direction = Controls.DirectionPressed();
             if (direction != null) MazeBridge.Post(ReceiverName, "/api/maze/direction", Controls.DirectionBody(direction));
             if (Controls.StartPressed() && Controls.CanStart(model.Status)) MazeBridge.Post(ReceiverName, "/api/maze/game", "{}");
+            if (Input.GetKeyDown(KeyCode.F)) Screen.fullScreen = !Screen.fullScreen;
+        }
+
+        private void LateUpdate()
+        {
+            if (player != null) cameraRig.Follow(player.Position, player.Facing, Time.deltaTime);
         }
 
         // Called by the bridge with the JSON of a "maze-layout" event, sent first on every connect.
@@ -113,6 +119,7 @@ namespace RaceLab.Maze.Board
         private void React(MazeFrame frame, List<ChaserView> caught)
         {
             var at = player.Position;
+            if (frame.Has(GameEvents.Pellet) || frame.Has(GameEvents.Power) || frame.Has(GameEvents.ChaserEaten)) player.Bite();
             if (frame.Has(GameEvents.Pellet)) Effects.Burst(stage.transform, look.Particle, at, BoardLook.PelletColor, 10, 1.6f);
             if (frame.Has(GameEvents.Power))
             {
