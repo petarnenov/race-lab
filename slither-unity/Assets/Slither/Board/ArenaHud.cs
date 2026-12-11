@@ -10,7 +10,7 @@ namespace RaceLab.Slither.Board
     {
         private const int LeaderboardSize = 10;
         private const float GameOverSeconds = 3.5f;
-        private const string Help = "Mouse steers  ·  hold mouse button or Space to boost  ·  wheel zooms";
+        private const string Help = "Mouse steers  ·  hold mouse button or Space to boost  ·  wheel zooms  ·  F: full screen";
 
         private Font font;
         private GUIStyle style;

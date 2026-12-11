@@ -97,6 +97,13 @@ test('playSlither respawns a dead snake, steers to the chosen heading and counts
   assert.equal(decisions[0].latencyMs, 0);
 });
 
+test('the question tells Jev the rules of the arena and offers every heading', () => {
+  assert.deepEqual(Object.keys(SLITHER_QUESTION.criteria), Object.keys(SLITHER_OPTIONS));
+  for (const rule of ['radius 50', '5 units per second', '201 degrees per second', 'both die', 'Your own body is harmless', 'How to win', 'never choose wall or snake']) {
+    assert.ok(SLITHER_QUESTION.instructions.includes(rule), rule);
+  }
+});
+
 test('readSlitherPlayerConfig reads the Jev settings with a short default timeout', () => {
   assert.deepEqual(readSlitherPlayerConfig({}).config.jevTimeoutMs, 1500);
   assert.equal(readSlitherPlayerConfig({ SLITHER_JEV_TIMEOUT_MS: '900' }).config.jevTimeoutMs, 900);

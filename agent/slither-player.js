@@ -1,17 +1,34 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { SLITHER_OPTIONS } from './slither-decision-state.js';
-import { buildSlitherDecision } from './slither-decision-state.js';
+import { ARENA_RADIUS, LENGTH_PER_SCORE, MIN_TICK_MS, SPEED, START_LENGTH, TURN_RATE } from '../src/slither/world.js';
+import { DANGER_DISTANCE, LOOK_DISTANCE, SLITHER_OPTIONS, buildSlitherDecision } from './slither-decision-state.js';
 
-const INSTRUCTIONS =
-  'Choose the next heading of a snake in a round slither arena. The snake glides forward all the time ' +
-  'and grows by eating food; it dies when its head touches the wall of the arena or the body of another ' +
-  'snake, and its own body is harmless. Every option turns the snake by turnDegrees from its present ' +
-  'heading, positive to the left. result free means no wall and no snake body lies within 6 units along ' +
-  'that heading; result wall or snake means one does, and going there soon kills the snake. clearance is ' +
-  'the distance to the first wall or snake along the heading, at most 15. food is the total value of the ' +
-  'food within 25 degrees of the heading and 15 units of the head, and nearestFood the distance to the ' +
-  'nearest such food, null when there is none. Choose the free option with the most food; on a tie choose ' +
-  'the one with the nearer food, then the larger clearance. If no option is free, choose the largest clearance.';
+const TURN_DEGREES_PER_SECOND = Math.round((TURN_RATE * 180) / Math.PI);
+
+// The rules of the arena and how to win in it, then how to read the options and which one to choose.
+const INSTRUCTIONS = [
+  'Choose the next heading of your snake in a round slither arena shared with other snakes, some played by people.',
+  `Rules: the arena is a disc of radius ${ARENA_RADIUS} units. Your snake glides forward all the time at ${SPEED} units per second; ` +
+    `it cannot stop. It turns toward the chosen heading at most ${TURN_DEGREES_PER_SECOND} degrees per second, so a sharp turn ` +
+    'takes almost half a second and the snake keeps moving while it turns. The arena moves in steps of ' +
+    `${MIN_TICK_MS} ms or more and your next decision comes some tenths of a second later; the heading you choose is held until then.`,
+  'Your snake dies when its head touches the wall of the arena or any part of another snake, its head included; when two ' +
+    'heads meet, both die. Your own body is harmless and you may cross it. A dead snake turns into food along its body.',
+  `Eating food adds its value to your score; the snake is ${START_LENGTH} units long and grows ${LENGTH_PER_SCORE} units longer ` +
+    'and a little thicker per point. Ordinary food is worth 1; the remains of a dead snake are worth more, so a large food ' +
+    'value ahead often means remains worth collecting.',
+  'How to win: stay alive and grow longest. Another snake dies when its head runs into your body, so a long body ' +
+    'between other snakes and the food blocks and kills them; never let your own head come near another snake. ' +
+    'Keep away from the wall, since turning away from it takes time, and prefer open space with large clearance.',
+  'The options: every option turns the snake by turnDegrees from its present heading, positive to the left. ' +
+    `result free means no wall and no snake lies within ${DANGER_DISTANCE} units along that heading; result wall or snake ` +
+    'means one does, and going there soon kills the snake. clearance is the distance to the first wall or snake along the ' +
+    `heading, at most ${LOOK_DISTANCE}. food is the total value of the food within 25 degrees of the heading and ` +
+    `${LOOK_DISTANCE} units of the head, and nearestFood the distance to the nearest such food, null when there is none. ` +
+    'distanceToWall is how far the head is from the wall and nearbySnakes how many other snake heads are close.',
+  'Choose: never choose wall or snake while an option is free. When distanceToWall is below 10, or the clearance of ahead ' +
+    'is below 10, choose the free option with the largest clearance. Otherwise choose the free option with the most food; ' +
+    'on a tie choose the nearer food, then the larger clearance. If no option is free, choose the largest clearance.',
+].join(' ');
 const CRITERIA = Object.freeze({
   'hard-left': 'Turn sharply left, 80 degrees from the present heading.',
   left: 'Turn left, 35 degrees from the present heading.',
