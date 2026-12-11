@@ -9,22 +9,26 @@ using UnityEngine;
 namespace RaceLab.Chess.Editor
 {
     // Builds the two players of the chess game. Run from the command line with
-    //   Unity -batchmode -quit -projectPath chess-unity -buildTarget OSXUniversal -executeMethod RaceLab.Chess.Editor.ChessBuild.BuildEngine
+    //   Unity -batchmode -quit -projectPath chess-unity -buildTarget OSXUniversal|Linux64 -executeMethod RaceLab.Chess.Editor.ChessBuild.BuildEngine
     //   Unity -batchmode -quit -projectPath chess-unity -buildTarget WebGL -executeMethod RaceLab.Chess.Editor.ChessBuild.BuildBoard
     public static class ChessBuild
     {
         public const string ProductName = "RaceLabChess";
         private const string EngineScene = "Assets/Scenes/ChessEngine.unity";
         private const string BoardScene = "Assets/Scenes/ChessBoard.unity";
-        private const string EngineOutput = "Builds/Engine/" + ProductName + ".app";
+        private const string EngineDirectory = "Builds/Engine/";
         private const string BoardOutput = "Builds/WebGL";
 
-        [MenuItem("Race Lab/Build chess engine (macOS, headless)")]
+        // The engine is built for the platform of the editor, which is the platform the server runs on.
+        [MenuItem("Race Lab/Build chess engine (headless, this platform)")]
         public static void BuildEngine()
         {
             SaveSceneWith<ChessServerHost>(EngineScene, "ChessEngine");
             ApplyCommonSettings();
-            Build(EngineScene, EngineOutput, BuildTarget.StandaloneOSX);
+            if (Application.platform == RuntimePlatform.LinuxEditor)
+                Build(EngineScene, EngineDirectory + ProductName + ".x86_64", BuildTarget.StandaloneLinux64);
+            else
+                Build(EngineScene, EngineDirectory + ProductName + ".app", BuildTarget.StandaloneOSX);
         }
 
         [MenuItem("Race Lab/Build chess board (WebGL)")]

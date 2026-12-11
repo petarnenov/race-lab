@@ -19,7 +19,7 @@ Run every command from the repository root.
 | Start the game server | `npm start` |
 | Run the tests | `npm test` |
 | Run the tests with a line-coverage summary (fails below 85 %) | `npm run coverage` |
-| Build the Unity chess engine and board (needs Unity 6000.6.11f1 with the macOS and WebGL modules) | `npm run chess:build` |
+| Build the Unity chess engine for this platform (macOS or Linux) and the board (needs Unity 6000.6.11f1 with the WebGL module and the macOS or Linux build module) | `npm run chess:build` |
 | Run the Unity tests of the chess rules | `npm run chess:test` |
 | Build the Unity 3D snake board (needs Unity 6000.6.11f1 with the WebGL module) | `npm run snake3d:build` |
 | Run the Unity tests of the 3D snake board | `npm run snake3d:test` |
@@ -130,7 +130,7 @@ The Snake tab opens on a 3D board, a Unity WebGL player (`snake-unity/`, Unity 6
 
 The Chess tab plays one game of chess under the FIDE Laws of Chess, without a clock. The game lives in a Unity project (`chess-unity/`, Unity 6000.6.11f1):
 
-- the **engine** is a headless Unity player (`Builds/Engine/RaceLabChess.app`) that holds the game, checks every request against the rules and streams every state;
+- the **engine** is a headless Unity player (`Builds/Engine/RaceLabChess.app` on macOS, `Builds/Engine/RaceLabChess.x86_64` on Linux) that holds the game, checks every request against the rules and streams every state;
 - the **board** is a Unity WebGL player (`Builds/WebGL`) shown in the tab, where a person moves by clicking a piece and then its target square;
 - the rules are plain C# in `chess-unity/Assets/Chess/Core` and are tested in the Unity Test Framework (`npm run chess:test`), including the standard perft move counts.
 
@@ -139,7 +139,7 @@ The Chess tab plays one game of chess under the FIDE Laws of Chess, without a cl
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `CHESS_ENGINE_PORT` | `3100` | Port of the engine on `127.0.0.1` (1 to 65535) |
-| `CHESS_ENGINE_BIN` | `chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess` | Engine binary |
+| `CHESS_ENGINE_BIN` | `chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess` on macOS, `chess-unity/Builds/Engine/RaceLabChess.x86_64` on Linux | Engine binary |
 | `CHESS_BOARD_DIR` | `chess-unity/Builds/WebGL/` | WebGL board served under `/chess/` |
 | `CHESS_JEV_TIMEOUT_MS` | `15000` | Time limit of one Jev request of a chess agent in milliseconds (1 to 60000) |
 | `CHESS_JEV_SAMPLING` | `1` | `1` draws a chess agent's move among Jev's best rated moves by the probabilities Jev gave them, leaving out moves below a tenth of the best one; `0` always plays Jev's own choice |

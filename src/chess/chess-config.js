@@ -2,9 +2,11 @@ import { fileURLToPath } from 'node:url';
 
 const DEFAULT_ENGINE_PORT = 3100;
 const MAX_PORT = 65535;
-const DEFAULT_ENGINE_BIN = fileURLToPath(
-  new URL('../../chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess', import.meta.url),
-);
+// The engine is built for the platform of the Unity editor that built it (scripts/chess-unity.js).
+const DEFAULT_ENGINE_BINS = {
+  darwin: '../../chess-unity/Builds/Engine/RaceLabChess.app/Contents/MacOS/RaceLabChess',
+  linux: '../../chess-unity/Builds/Engine/RaceLabChess.x86_64',
+};
 const DEFAULT_BOARD_DIRECTORY = fileURLToPath(new URL('../../chess-unity/Builds/WebGL/', import.meta.url));
 
 function isAbsent(value) {
@@ -18,14 +20,19 @@ function readEnginePort(value) {
   return port <= MAX_PORT ? port : null;
 }
 
-export function readChessConfig(env) {
+function defaultEngineBin(platform) {
+  const relativePath = DEFAULT_ENGINE_BINS[platform] ?? DEFAULT_ENGINE_BINS.darwin;
+  return fileURLToPath(new URL(relativePath, import.meta.url));
+}
+
+export function readChessConfig(env, platform = process.platform) {
   const enginePort = readEnginePort(env.CHESS_ENGINE_PORT);
   if (enginePort === null) return { ok: false, reason: 'invalid-chess-engine-port' };
   return {
     ok: true,
     config: {
       enginePort,
-      engineBin: isAbsent(env.CHESS_ENGINE_BIN) ? DEFAULT_ENGINE_BIN : env.CHESS_ENGINE_BIN,
+      engineBin: isAbsent(env.CHESS_ENGINE_BIN) ? defaultEngineBin(platform) : env.CHESS_ENGINE_BIN,
       boardDirectory: isAbsent(env.CHESS_BOARD_DIR) ? DEFAULT_BOARD_DIRECTORY : env.CHESS_BOARD_DIR,
     },
   };

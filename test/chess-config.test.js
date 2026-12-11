@@ -5,10 +5,15 @@ import { readChessConfig } from '../src/chess/chess-config.js';
 import { readChessPlayerConfig } from '../agent/chess-player-config.js';
 
 test('the chess engine port defaults to 3100 and the build paths to the Unity project', () => {
-  const { config } = readChessConfig({});
+  const { config } = readChessConfig({}, 'darwin');
   assert.equal(config.enginePort, 3100);
   assert.match(config.engineBin, /chess-unity\/Builds\/Engine\/RaceLabChess\.app\/Contents\/MacOS\/RaceLabChess$/);
   assert.match(config.boardDirectory, /chess-unity\/Builds\/WebGL\/$/);
+});
+
+test('on Linux the chess engine defaults to the Linux build', () => {
+  const { config } = readChessConfig({}, 'linux');
+  assert.match(config.engineBin, /chess-unity\/Builds\/Engine\/RaceLabChess\.x86_64$/);
 });
 
 test('the chess settings come from the environment', () => {
