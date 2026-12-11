@@ -36,15 +36,24 @@ export async function playMaze({ game, jev, signal, onDecision = () => {}, now =
   const tally = { decisions: 0, applied: 0, failures: 0 };
   let closed = false;
   let asking = null;
-  let askedKey = null;
+  let askedQuestion = null;
   let plannedTurn = null;
+  let gameNumber = 0;
+  let lastTick = -1;
   let finish;
   const finished = new Promise((resolve) => {
     finish = resolve;
   });
 
+  // A restart (by the page or the API during a run) shows as the tick falling back; it starts a new round
+  // even though lives and level look the same.
+  function noteRestart(mazeState) {
+    if (mazeState.tick < lastTick) gameNumber += 1;
+    lastTick = mazeState.tick;
+  }
+
   function roundOf(mazeState) {
-    return `${mazeState.lives}:${mazeState.level}`;
+    return `${gameNumber}:${mazeState.lives}:${mazeState.level}`;
   }
 
   // An answer fits the decision cell it was asked about only while the player, in the same round, is still
@@ -69,9 +78,10 @@ export async function playMaze({ game, jev, signal, onDecision = () => {}, now =
 
   function apply(answer, question) {
     if (!answer.ok) {
-      askedKey = null;
+      askedQuestion = null;
       return answer.reason;
     }
+    noteRestart(game.state());
     if (closed || !isStillAhead(question, game.state())) return 'late';
     plannedTurn = { ...question, direction: answer.choice };
     takePlannedTurn(game.state());
@@ -84,9 +94,8 @@ export async function playMaze({ game, jev, signal, onDecision = () => {}, now =
     else tally.failures += 1;
   }
 
-  async function decide(mazeState, decisionCell) {
+  async function decide(mazeState, decisionCell, question) {
     const decision = buildMazeDecision(mazeState, decisionCell);
-    const question = { round: roundOf(mazeState), cell: decisionCell.cell, path: decisionCell.path };
     const askedAt = now();
     const answer = await jev.chooseOption(decision.state, mazeQuestion(decision.directions));
     const outcome = apply(answer, question);
@@ -106,15 +115,20 @@ export async function playMaze({ game, jev, signal, onDecision = () => {}, now =
     if (turn !== null && player.queuedDirection !== turn) game.queueDirection(turn);
   }
 
-  // Asks once about each decision cell that comes into view, again only after a failed answer.
+  function isAlreadyAsked(decisionCell, mazeState) {
+    if (askedQuestion === null) return false;
+    const { cell } = askedQuestion;
+    return cell.x === decisionCell.cell.x && cell.y === decisionCell.cell.y && isStillAhead(askedQuestion, mazeState);
+  }
+
+  // Asks once per approach to a decision cell: again after a failed answer, and when the player comes back to
+  // the cell after leaving it, since it may arrive from another side.
   function askAhead(mazeState) {
     if (asking !== null) return;
     const decisionCell = nextDecisionCell(mazeState.player);
-    if (decisionCell === null) return;
-    const key = `${roundOf(mazeState)}:${decisionCell.cell.x},${decisionCell.cell.y}`;
-    if (key === askedKey) return;
-    askedKey = key;
-    asking = decide(mazeState, decisionCell).then(
+    if (decisionCell === null || isAlreadyAsked(decisionCell, mazeState)) return;
+    askedQuestion = { round: roundOf(mazeState), cell: decisionCell.cell, path: decisionCell.path };
+    asking = decide(mazeState, decisionCell, askedQuestion).then(
       () => {
         asking = null;
       },
@@ -123,6 +137,7 @@ export async function playMaze({ game, jev, signal, onDecision = () => {}, now =
   }
 
   function onState(mazeState) {
+    noteRestart(mazeState);
     if (mazeState.status === 'over') {
       finish({ ok: true });
       return;

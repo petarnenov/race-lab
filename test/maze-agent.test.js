@@ -236,6 +236,48 @@ test('a planned turn is dropped when a life is lost before the player reaches it
   assert.deepEqual(game.queued, []);
 });
 
+test('a restart during a run starts a new round: the planned turn is dropped and the first junction is asked again', async () => {
+  const game = fakeGame();
+  const jev = deferredJev();
+  const decisions = [];
+  const played = playMaze({ game, jev, signal: new AbortController().signal, onDecision: (decision) => decisions.push(decision) });
+  game.send({ ...startMazeGame(), tick: 5, player: player(9, 15, 'left') });
+  game.send({ ...startMazeGame(), tick: 0 });
+  jev.pending[0].resolve({ ok: true, choice: 'up', confidence: 1 });
+  await settle();
+  game.send({ ...startMazeGame(), tick: 1, player: player(9, 15, 'left') });
+  assert.equal(jev.pending.length, 2, 'the junction of the new game is asked about again');
+  game.send({ ...startMazeGame(), tick: 2, player: player(8, 15, 'left') });
+  assert.deepEqual(game.queued, [], 'the answer from before the restart is not taken');
+  jev.pending[1].resolve({ ok: false, reason: 'timeout' });
+  await settle();
+  game.send({ ...startMazeGame(), status: 'over', tick: 3 });
+  await played;
+  assert.deepEqual(decisions.map((decision) => decision.outcome), ['late', 'timeout']);
+});
+
+test('a player that comes back to a decision cell it has left is asked about it again', async () => {
+  const game = fakeGame();
+  const jev = deferredJev();
+  const decisions = [];
+  const played = playMaze({ game, jev, signal: new AbortController().signal, onDecision: (decision) => decisions.push(decision) });
+  game.send({ ...startMazeGame(), tick: 1, player: player(8, 15, 'left') });
+  game.send({ ...startMazeGame(), tick: 2, player: player(7, 15, 'left') });
+  game.send({ ...startMazeGame(), tick: 3, player: player(7, 15, 'right') });
+  jev.pending[0].resolve({ ok: true, choice: 'up', confidence: 1 });
+  await settle();
+  game.send({ ...startMazeGame(), tick: 4, player: player(7, 15, 'right') });
+  assert.equal(jev.pending.length, 2, 'the cell it left is asked about again');
+  assert.deepEqual(jev.pending[1].state.decisionCell, { x: 8, y: 15, cellsAway: 1 });
+  jev.pending[1].resolve({ ok: true, choice: 'up', confidence: 1 });
+  await settle();
+  game.send({ ...startMazeGame(), tick: 5, player: player(8, 15, 'right') });
+  assert.deepEqual(game.queued, ['up']);
+  game.send({ ...startMazeGame(), status: 'over', tick: 6 });
+  await played;
+  assert.deepEqual(decisions.map((decision) => decision.outcome), ['late', 'applied']);
+});
+
 test('playMaze takes a corner by itself, without asking Jev, also while a question is in flight', async () => {
   const game = fakeGame();
   const jev = deferredJev();
