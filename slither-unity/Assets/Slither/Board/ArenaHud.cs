@@ -9,7 +9,7 @@ namespace RaceLab.Slither.Board
     public sealed class ArenaHud : MonoBehaviour
     {
         private const int LeaderboardSize = 10;
-        private const float GameOverSeconds = 3.5f;
+        private const float BannerSeconds = 3.5f;
         private const string Help = "Mouse steers  ·  hold mouse button or Space to boost  ·  wheel zooms  ·  F: full screen";
 
         private Font font;
@@ -19,8 +19,8 @@ namespace RaceLab.Slither.Board
         private bool connected;
         private bool hasPlayer;
         private readonly Dictionary<string, Vector3> heads = new Dictionary<string, Vector3>();
-        private int gameOverScore;
-        private float gameOverAt = float.NegativeInfinity;
+        private string banner;
+        private float bannerAt = float.NegativeInfinity;
 
         public void Build() => font = Resources.Load<Font>("DejaVuSans");
 
@@ -36,10 +36,11 @@ namespace RaceLab.Slither.Board
 
         public void ClearNames() => heads.Clear();
 
-        public void ShowGameOver(int score)
+        // A big message for a few seconds, such as the end of the player's game.
+        public void ShowBanner(string text)
         {
-            gameOverScore = score;
-            gameOverAt = Time.time;
+            banner = text;
+            bannerAt = Time.time;
         }
 
         private void OnGUI()
@@ -67,7 +68,7 @@ namespace RaceLab.Slither.Board
         private string Message()
         {
             if (!connected) return "Connecting to the arena…";
-            if (Time.time - gameOverAt < GameOverSeconds) return $"Game over: {gameOverScore} points";
+            if (Time.time - bannerAt < BannerSeconds) return banner;
             if (own != null) return null;
             return hasPlayer ? "Press Play on the page to enter the arena" : "Watching the arena: enter a name and press Play";
         }

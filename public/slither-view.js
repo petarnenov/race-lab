@@ -15,6 +15,7 @@ const NOTICES = Object.freeze({
   'agent-running': 'Jev is already playing for you',
   'agent-not-running': 'Jev is not playing for you',
   'agent-driving': 'Jev is playing for you; stop Jev first',
+  'not-admin': 'Only the admin, on the server machine, can reset the arena',
   unreachable: 'Server unreachable',
 });
 
@@ -73,6 +74,15 @@ export function createSlitherControls({ fetch }) {
     leave: (player) => post('/api/slither/leave', credentials(player)),
     startAgent: (player) => post('/api/slither/agent', credentials(player)),
     stopAgent: (player) => post('/api/slither/agent/stop', credentials(player)),
+    resetArena: () => post('/api/slither/reset', {}),
+    isAdmin: async () => {
+      try {
+        const response = await fetch('/api/slither/admin');
+        return parseObject(await response.text())?.admin === true;
+      } catch {
+        return false;
+      }
+    },
   };
 }
 
@@ -132,9 +142,10 @@ export function appendLine(lines, line) {
 }
 
 // The status line of the tab.
-export function describePlayer({ player, agentRunning, lastScore }) {
+export function describePlayer({ player, agentRunning, lastScore, wasReset = false }) {
   if (player === null) return 'Not in the arena: enter a name and play';
   if (agentRunning) return `Jev plays as ${player.name}`;
+  if (wasReset) return `The admin reset the arena; press Play, ${player.name}`;
   if (lastScore !== null) return `${player.name}: game over with ${lastScore} points; press Play`;
   return `Playing as ${player.name}`;
 }

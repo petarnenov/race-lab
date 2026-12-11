@@ -13,11 +13,17 @@ const BOARD_PREFIX = '/slither/';
 const BODY_LIMIT_BYTES = 1024;
 const BODY_FAILURE_STATUS = Object.freeze({ 'invalid-body': 400, 'body-too-large': 413 });
 const PLAYER_FAILURE_STATUS = Object.freeze({ 'unknown-player': 404, 'bad-token': 403 });
+const LOOPBACK_ADDRESSES = Object.freeze(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 // A person who sends nothing for this long has left; their snake leaves the arena with them.
 export const IDLE_MS = 60_000;
 
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// The admin is whoever plays on the machine the server runs on; requests from the network are not.
+export function isAdminRequest(request) {
+  return LOOPBACK_ADDRESSES.includes(request.socket.remoteAddress);
 }
 
 function agentFailureStatus(reason) {
@@ -38,6 +44,7 @@ export function createSlitherApp({
   initialRanking = [],
   rankingStore = null,
   agent,
+  isAdmin = isAdminRequest,
   readFile,
   log = () => {},
   trace = () => {},
@@ -219,6 +226,15 @@ export function createSlitherApp({
     if (player.driver === 'jev' && !runner?.isRunning(player.id)) players.setDriver(player.id, 'human');
   }
 
+  // Empties the arena for everyone. Players stay joined and press Play again; bots and Jev come back by themselves.
+  function handleReset(request, response) {
+    if (!isAdmin(request)) return sendJson(response, 403, { error: 'not-admin' });
+    world.reset();
+    stream.broadcastEvent('slither-reset', {});
+    stream.broadcastEvent('world', worldFrame());
+    return sendJson(response, 200, { status: 'reset' });
+  }
+
   function addEventClient(response) {
     stream.add(response, formatFrame('slither-ranking', rankingFrame()) + formatFrame('world', worldFrame()));
   }
@@ -235,6 +251,8 @@ export function createSlitherApp({
     const { method } = request;
     if (method === 'GET' && route === '/events') return addEventClient(response);
     if (method === 'GET' && route === '/ranking') return sendJson(response, 200, rankingFrame());
+    if (method === 'GET' && route === '/admin') return sendJson(response, 200, { admin: isAdmin(request) });
+    if (method === 'POST' && route === '/reset') return handleReset(request, response);
     if (method === 'POST' && Object.hasOwn(POST_ROUTES, route)) return POST_ROUTES[route](request, response);
     if (method === 'POST' && Object.hasOwn(AGENT_ROUTES, route) && runner) return AGENT_ROUTES[route](request, response);
     return sendJson(response, 404, { error: 'not-found' });

@@ -6,6 +6,9 @@ mergeInto(LibraryManager.library, {
     source.addEventListener('world', function (event) {
       SendMessage(receiver, 'OnWorld', event.data);
     });
+    source.addEventListener('slither-reset', function () {
+      SendMessage(receiver, 'OnArenaReset', '');
+    });
     source.addEventListener('open', function () {
       SendMessage(receiver, 'OnConnection', 'open');
     });

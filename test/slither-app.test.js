@@ -4,7 +4,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 
-import { createSlitherApp, IDLE_MS } from '../src/slither/slither-app.js';
+import { createSlitherApp, IDLE_MS, isAdminRequest } from '../src/slither/slither-app.js';
 import { createPlayers } from '../src/slither/players.js';
 
 const HOST = '127.0.0.1';
@@ -250,6 +250,37 @@ test('bots play in the arena as drivers of their own and stay out of the ranking
   assert.ok(world.data.snakes.every((snake) => snake.driver === 'bot'));
   assert.deepEqual(saved, []);
   assert.deepEqual(await (await fetch(`${base}/api/slither/ranking`)).json(), { entries: [] });
+});
+
+test('the admin on the server machine resets the arena for everyone', TEST_OPTIONS, async (t) => {
+  const { app, base, post, join } = await startApp(t, { botCount: 2 });
+  const player = await join();
+  await post('/spawn', player);
+  for (let tick = 0; tick < 10; tick += 1) app.step();
+  assert.deepEqual(await (await fetch(`${base}/api/slither/admin`)).json(), { admin: true });
+  const stream = await readFrames(base, 4);
+  t.after(stream.close);
+  while (app.streamClientCount() === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+
+  assert.deepEqual(await post('/reset', {}), { status: 200, body: { status: 'reset' } });
+  const [, before, reset, after] = await stream.next();
+
+  assert.ok(before.data.snakes.length > 0);
+  assert.deepEqual(reset, { event: 'slither-reset', data: {} });
+  assert.deepEqual(after.data.snakes, []);
+  assert.equal(after.data.food.length, 400 * 4);
+  assert.equal((await post('/spawn', player)).status, 200);
+});
+
+test('nobody but the admin may reset the arena', TEST_OPTIONS, async (t) => {
+  const { base, post } = await startApp(t, { isAdmin: () => false });
+  assert.deepEqual(await (await fetch(`${base}/api/slither/admin`)).json(), { admin: false });
+  assert.deepEqual(await post('/reset', {}), { status: 403, body: { error: 'not-admin' } });
+});
+
+test('isAdminRequest takes loopback addresses only', () => {
+  for (const address of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(isAdminRequest({ socket: { remoteAddress: address } }), true, address);
+  for (const address of ['192.168.1.5', '::ffff:192.168.1.5', undefined]) assert.equal(isAdminRequest({ socket: { remoteAddress: address } }), false, String(address));
 });
 
 test('closing the app stops the tick', TEST_OPTIONS, async (t) => {

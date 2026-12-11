@@ -85,7 +85,7 @@ namespace RaceLab.Slither.Board
             EnsureArena(frame.Radius);
             world.Push(frame, Time.time);
             var own = frame.Find(player.PlayerId);
-            if (ownBefore != null && own == null) hud.ShowGameOver(ownBefore.Score);
+            if (ownBefore != null && own == null) hud.ShowBanner($"Game over: {ownBefore.Score} points");
             ownBefore = own;
             ForgetGoneSnakes(frame);
         }
@@ -94,6 +94,13 @@ namespace RaceLab.Slither.Board
         public void OnPlayer(string json)
         {
             if (player.TryApply(json)) ownBefore = world.Latest?.Find(player.PlayerId);
+        }
+
+        // Called by the bridge when the admin empties the arena; the player's snake did not die.
+        public void OnArenaReset(string unused)
+        {
+            ownBefore = null;
+            hud.ShowBanner("The admin reset the arena");
         }
 
         public void OnConnection(string state) => connected = state == "open";

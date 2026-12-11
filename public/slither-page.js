@@ -29,16 +29,18 @@ const jevButton = document.getElementById('slither-jev');
 const stopJevButton = document.getElementById('slither-stop-jev');
 const leaveButton = document.getElementById('slither-leave');
 const fullscreenButton = document.getElementById('slither-fullscreen');
+const resetButton = document.getElementById('slither-reset');
 
 const controls = createSlitherControls({ fetch: window.fetch.bind(window) });
 // Every browser tab is its own player, so the player lives in sessionStorage; the name is remembered.
 let player = readStoredPlayer(sessionStorage.getItem(PLAYER_KEY));
 let agentRunning = false;
 let lastScore = null;
+let wasReset = false;
 let decisionLines = [];
 
 function render() {
-  statusElement.textContent = describePlayer({ player, agentRunning, lastScore });
+  statusElement.textContent = describePlayer({ player, agentRunning, lastScore, wasReset });
   jevButton.disabled = agentRunning;
   stopJevButton.disabled = !agentRunning;
   leaveButton.disabled = player === null;
@@ -104,7 +106,10 @@ function report(result, quietErrors = []) {
 playButton.addEventListener('click', async () => {
   if (agentRunning) await forPlayer(controls.stopAgent);
   const result = await forPlayer(controls.spawn);
-  if (result.ok || result.error === 'already-playing') lastScore = null;
+  if (result.ok || result.error === 'already-playing') {
+    lastScore = null;
+    wasReset = false;
+  }
   report(result, ['already-playing']);
   boardFrame.focus();
 });
@@ -144,6 +149,16 @@ fullscreenButton.addEventListener('click', async () => {
   }
 });
 
+resetButton.addEventListener('click', async () => {
+  if (!window.confirm('Reset the arena for everyone? Every snake leaves it.')) return;
+  report(await controls.resetArena());
+});
+
+// Only the admin sees the reset button; the server decides who that is.
+controls.isAdmin().then((admin) => {
+  resetButton.hidden = !admin;
+});
+
 function renderRanking(entries) {
   const rows = rankingRows(entries).map((cells) => {
     const row = document.createElement('tr');
@@ -164,6 +179,11 @@ const isMine = (frame) => player !== null && frame.playerId === player.playerId;
 
 const events = new EventSource('/api/slither/events');
 events.addEventListener('slither-ranking', onEvent(parseRankingData, (frame) => renderRanking(frame.entries)));
+events.addEventListener('slither-reset', () => {
+  if (player !== null && !agentRunning) wasReset = true;
+  lastScore = null;
+  render();
+});
 events.addEventListener('slither-death', onEvent(parseDeathData, (frame) => {
   if (!isMine(frame)) return;
   lastScore = agentRunning ? null : frame.score;

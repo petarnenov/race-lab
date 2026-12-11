@@ -66,6 +66,21 @@ test('the controls post the player to the arena and read its answers', async () 
   assert.deepEqual(await offline.leave(player), { ok: false, status: 0, error: 'unreachable' });
 });
 
+test('the controls reset the arena and ask whether this page is the admin', async () => {
+  const calls = [];
+  const answers = { '/api/slither/reset': { status: 403, text: '{"error":"not-admin"}' }, '/api/slither/admin': { status: 200, text: '{"admin":true}' } };
+  const fetch = async (path, options) => {
+    calls.push([path, options?.method ?? 'GET']);
+    return { status: answers[path].status, text: async () => answers[path].text };
+  };
+  const controls = createSlitherControls({ fetch });
+  assert.deepEqual(await controls.resetArena(), { ok: false, status: 403, error: 'not-admin' });
+  assert.equal(await controls.isAdmin(), true);
+  assert.deepEqual(calls, [['/api/slither/reset', 'POST'], ['/api/slither/admin', 'GET']]);
+  assert.equal(await createSlitherControls({ fetch: async () => { throw new Error('down'); } }).isAdmin(), false);
+  assert.equal(noticeFor('not-admin'), 'Only the admin, on the server machine, can reset the arena');
+});
+
 test('isForgotten and noticeFor explain refusals', () => {
   assert.equal(isForgotten({ ok: false, error: 'unknown-player' }), true);
   assert.equal(isForgotten({ ok: false, error: 'bad-token' }), true);
@@ -110,4 +125,6 @@ test('describePlayer tells who plays', () => {
   assert.equal(describePlayer({ player, agentRunning: true, lastScore: null }), 'Jev plays as Ana');
   assert.equal(describePlayer({ player, agentRunning: false, lastScore: 7 }), 'Ana: game over with 7 points; press Play');
   assert.equal(describePlayer({ player, agentRunning: false, lastScore: null }), 'Playing as Ana');
+  assert.equal(describePlayer({ player, agentRunning: false, lastScore: null, wasReset: true }), 'The admin reset the arena; press Play, Ana');
+  assert.equal(describePlayer({ player, agentRunning: true, lastScore: null, wasReset: true }), 'Jev plays as Ana');
 });

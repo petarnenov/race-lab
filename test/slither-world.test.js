@@ -140,6 +140,18 @@ test('boosting does nothing below a score of 10', () => {
   assert.equal(world.snapshot().snakes[0].boost, false);
 });
 
+test('reset empties the arena and lays out the food afresh', () => {
+  const world = newWorld();
+  world.spawn('a', { name: 'Ana', hue: 0 });
+  world.spawn('b', { name: 'Bo', hue: 1 });
+  const foodBefore = world.snapshot().food;
+  world.reset();
+  const { snakes, food } = world.snapshot();
+  assert.deepEqual(snakes, []);
+  assert.equal(food.length, FOOD_TARGET);
+  assert.notDeepEqual(food, foodBefore);
+});
+
 test('remove takes the snake out of the arena', () => {
   const world = newWorld();
   world.spawn('a', { name: 'Ana', hue: 0 });

@@ -244,6 +244,13 @@ export function createWorld({ random = Math.random, tickMs = MIN_TICK_MS } = {})
     return snakes.has(id);
   }
 
+  // Empties the arena: every snake leaves it and the food is laid out afresh.
+  function reset() {
+    snakes.clear();
+    food.length = 0;
+    fillFood();
+  }
+
   fillFood();
-  return { spawn, steer, remove, step, snapshot, has };
+  return { spawn, steer, remove, step, snapshot, has, reset };
 }
