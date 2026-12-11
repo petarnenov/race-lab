@@ -12,6 +12,9 @@
     "chess:build": "node scripts/chess-unity.js build",
     "chess:test": "node scripts/chess-unity.js test",
     "snake3d:build": "node scripts/snake-unity.js build",
-    "snake3d:test": "node scripts/snake-unity.js test"
+    "snake3d:test": "node scripts/snake-unity.js test",
+    "start:lan": "HOST=0.0.0.0 node src/server.js",
+    "slither:build": "node scripts/slither-unity.js build",
+    "slither:test": "node scripts/slither-unity.js test"
   }
 }

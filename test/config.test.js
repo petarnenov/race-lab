@@ -59,3 +59,9 @@ test('SNAKE_BOARD_DIR defaults to the 3D board build under snake-unity and can b
 test('BEST_SCORE_FILE overrides the best score file location', () => {
   assert.equal(readConfig({ BEST_SCORE_FILE: '/var/lib/race-lab/best.json' }).config.bestScoreFile, '/var/lib/race-lab/best.json');
 });
+
+test('readConfig listens on this machine only unless HOST names another address', () => {
+  assert.equal(readConfig({}).config.host, '127.0.0.1');
+  assert.equal(readConfig({ HOST: '' }).config.host, '127.0.0.1');
+  assert.equal(readConfig({ HOST: '0.0.0.0' }).config.host, '0.0.0.0');
+});

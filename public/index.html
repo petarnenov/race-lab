@@ -12,6 +12,7 @@
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="snake">Snake</button>
       <button type="button" role="tab" data-tab="chess">Chess</button>
+      <button type="button" role="tab" data-tab="slither">Slither</button>
     </nav>
     <section id="snake-tab" role="tabpanel">
       <h1>Snake</h1>
@@ -53,9 +54,35 @@
         <button id="chess-stop-black" type="button">Stop black agent</button>
       </div>
     </section>
+    <section id="slither-tab" role="tabpanel" hidden>
+      <h1>Slither</h1>
+      <div class="slither-hud">
+        <label>Name <input id="slither-name" type="text" maxlength="16" autocomplete="nickname"></label>
+        <span id="slither-status">Not in the arena: enter a name and play</span>
+      </div>
+      <div class="slither-stage">
+        <iframe id="slither-board" title="Slither arena (Unity)" width="800" height="560" scrolling="no"></iframe>
+        <div class="slither-side">
+          <table class="ranking">
+            <caption>Ranking</caption>
+            <thead><tr><th>#</th><th>Name</th><th>Played by</th><th>Best</th><th>Games</th></tr></thead>
+            <tbody id="slither-ranking"></tbody>
+          </table>
+          <div class="window"><ol id="slither-decisions"></ol></div>
+        </div>
+      </div>
+      <p id="slither-notice" role="status"></p>
+      <div class="controls">
+        <button id="slither-play" type="button">Play</button>
+        <button id="slither-jev" type="button">Play with Jev</button>
+        <button id="slither-stop-jev" type="button">Stop Jev</button>
+        <button id="slither-leave" type="button">Leave</button>
+      </div>
+    </section>
   </main>
   <script type="module" src="/tabs.js"></script>
   <script type="module" src="/main.js"></script>
   <script type="module" src="/chess-page.js"></script>
+  <script type="module" src="/slither-page.js"></script>
 </body>
 </html>
