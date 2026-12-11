@@ -1,4 +1,4 @@
-export const TABS = Object.freeze(['snake', 'chess']);
+export const TABS = Object.freeze(['snake', 'chess', 'slither']);
 export const TAB_SHOWN_EVENT = 'race-lab:tab-shown';
 
 export function tabFromHash(hash) {

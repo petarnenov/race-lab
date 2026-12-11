@@ -23,6 +23,9 @@ Run every command from the repository root.
 | Run the Unity tests of the chess rules | `npm run chess:test` |
 | Build the Unity 3D snake board (needs Unity 6000.6.11f1 with the WebGL module) | `npm run snake3d:build` |
 | Run the Unity tests of the 3D snake board | `npm run snake3d:test` |
+| Start the game server for the local network (`HOST=0.0.0.0`) | `npm run start:lan` |
+| Build the Unity slither board (needs Unity 6000.6.11f1 with the WebGL module) | `npm run slither:build` |
+| Run the Unity tests of the slither board | `npm run slither:test` |
 
 `npm start` runs `node src/server.js`. The server entry point is added together with the game server; until then the command exits with a "Cannot find module" error.
 
@@ -180,3 +183,37 @@ Events on `GET /api/chess/events`:
 
 - `chess-agent` at the start: `{"run":n,"color":"white","status":"started"}`; at the end: `{"run":n,"color":"white","status":"ended","ok":true,"result":"1-0","termination":"checkmate","decisions":d,"applied":a,"failures":f}`. When `ok` is `false`, `reason` is one of `unreachable`, `bad-response`, `bad-stream`, `stream-ended`, `internal-error`, `stopped-by-user` or `no-move`.
 - `chess-decision`, once per Jev answer: `{"run":n,"seq":k,"color":"white","moveNumber":m,"move":"g1f3","san":"Nf3","confidence":c,"latencyMs":l,"outcome":o}`, where `outcome` is `applied`, `late` (the position changed while Jev thought), `rejected`, `timeout`, `http-error`, `network-error`, `invalid-answer`, `missing-key` or `invalid-state`.
+
+## Slither
+
+The Slither tab is a basic slither.io arena for several players on the local network. The arena runs on the server; the board is a Unity WebGL player (`slither-unity/`, Unity 6000.6.11f1, Universal Render Pipeline) served under `/slither/`.
+
+- Enter a name and press **Play** to steer your own snake: the mouse steers, holding the mouse button or Space boosts (from 10 points, at 1 point per tick), the wheel zooms. **Play with Jev** lets the Jev agent play your snake under your name; **Stop Jev** takes it back. **Leave** leaves the arena.
+- Every browser tab is its own player. Snakes grow by eating food and die when the head touches the wall or another snake; the dead body turns into food. Your own body is harmless.
+- The ranking keeps the best score and the count of games of every name, separately for games you played yourself and games Jev played for you. It is saved in `.race-lab/slither-ranking.json` (`SLITHER_RANKING_FILE` names another file); the board shows a live leaderboard of the arena.
+- The arena steps every `SLITHER_TICK_MS` milliseconds, 250 by default; a shorter tick is refused. The board draws the snakes moving smoothly between ticks.
+- `npm run slither:build` builds the player into `slither-unity/Builds/WebGL/` (`SLITHER_BOARD_DIR` names another directory). Without a build `/slither/` answers 404 `{"error":"slither-board-not-built"}`.
+
+### Local network
+
+The server listens on 127.0.0.1 only. `npm run start:lan` (or `HOST=0.0.0.0 npm start`) listens on every address and logs the addresses other machines can open, such as `http://192.168.1.10:3000/#slither`. Everyone on the network can then use every tab, including starting Jev agents with the server's `JEV_MAF_LAB` key, so use it only on a network you trust.
+
+### API
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `POST /api/slither/join` | `{"name":"Ana"}` (1 to 16 characters) | 201 `{"playerId":"…","token":"…","name":"Ana","hue":h}` |
+| `POST /api/slither/spawn` | `{"playerId":"…","token":"…"}` | 200 `{"playerId":"…","status":"playing"}` |
+| `POST /api/slither/steer` | `{"playerId":"…","token":"…","angle":1.2,"boost":false}` | 200 `{"status":"steered"}` |
+| `POST /api/slither/leave` | `{"playerId":"…","token":"…"}` | 200 `{"status":"left"}` |
+| `POST /api/slither/agent` | `{"playerId":"…","token":"…"}` | 202 `{"run":n,"playerId":"…","status":"started"}` |
+| `POST /api/slither/agent/stop` | `{"playerId":"…","token":"…"}` | 200 `{"run":n,"playerId":"…","status":"stopped"}` |
+| `GET /api/slither/ranking` | | 200 `{"entries":[{"rank":1,"name":"Ana","driver":"human","best":40,"games":3}]}` |
+
+`angle` is in radians from the x axis toward the y axis. Refusals: 400 `invalid-body`, `invalid-name` or `invalid-steer`; 403 `bad-token`; 404 `unknown-player`; 409 `arena-full`, `already-playing`, `not-playing`, `agent-driving`, `agent-running` or `agent-not-running`; 413 `body-too-large`; 503 `missing-key`, `invalid-jev-base-url` or `invalid-slither-jev-timeout-ms`. A player that sends nothing for a minute, with no Jev agent playing for it, leaves the arena.
+
+Events on `GET /api/slither/events`: `world` after every tick (`{"tick","tickMs","radius","snakes":[{"id","name","driver","hue","score","width","heading","boost","points":[x,y,…]}],"food":[x,y,value,hue,…]}`), `slither-ranking` when a game ends, `slither-death` (`{"playerId","name","driver","score"}`), `slither-agent` and `slither-decision` for Jev's runs.
+
+### Jev
+
+Jev picks one of five headings around the snake's own (`hard-left`, `left`, `ahead`, `right`, `hard-right`); each option says whether a wall or another snake lies within 6 units along it, the clearance up to 15 units and the food ahead. A dead snake is born again after a short pause until the agent is stopped. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `SLITHER_JEV_TIMEOUT_MS` (default 1500).

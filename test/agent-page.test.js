@@ -142,8 +142,8 @@ test('index.html references only the page modules and /style.css', async () => {
   const html = await publicText('index.html');
   const references = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((match) => match[1]).filter((value) => value !== 'data:,');
 
-  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/style.css', '/tabs.js']);
-  assert.equal((html.match(/<script\b/g) ?? []).length, 3);
+  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/slither-page.js', '/style.css', '/tabs.js']);
+  assert.equal((html.match(/<script\b/g) ?? []).length, 4);
 });
 
 function ruleBody(css, selector) {

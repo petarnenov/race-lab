@@ -21,3 +21,13 @@ snake-unity/*.csproj
 snake-unity/*.sln
 snake-unity/*.slnx
 snake-unity/Data/
+slither-unity/Library/
+slither-unity/Temp/
+slither-unity/Obj/
+slither-unity/Logs/
+slither-unity/UserSettings/
+slither-unity/.vscode/
+slither-unity/*.csproj
+slither-unity/*.sln
+slither-unity/*.slnx
+slither-unity/Data/
