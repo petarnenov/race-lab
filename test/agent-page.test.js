@@ -178,7 +178,7 @@ const HOOK_SOURCE = `
 let base;
 export function initialize(data) { base = data.publicUrl; }
 export function resolve(specifier, context, nextResolve) {
-  if (specifier === '/snake-view.js' || specifier === '/agent-view.js') {
+  if (['/snake-view.js', '/agent-view.js', '/tabs.js'].includes(specifier)) {
     return nextResolve(base + specifier.slice(1), context);
   }
   return nextResolve(specifier, context);
@@ -230,9 +230,15 @@ function createPage(fetch) {
       return elements.get(id);
     },
     createElement: () => ({ textContent: '' }),
+    querySelectorAll: () => [],
   };
   const windowListeners = new Map();
-  const window = { fetch, addEventListener: (name, listener) => windowListeners.set(name, listener) };
+  const window = {
+    fetch,
+    location: { hash: '' },
+    addEventListener: (name, listener) => windowListeners.set(name, listener),
+    dispatchEvent: (event) => windowListeners.get(event.type)?.(event),
+  };
   const sources = [];
   class FakeEventSource {
     constructor(url) {
@@ -243,6 +249,10 @@ function createPage(fetch) {
 
     addEventListener(name, listener) {
       this.listeners.set(name, listener);
+    }
+
+    close() {
+      this.closed = true;
     }
   }
   return { document, window, windowListeners, sources, FakeEventSource, element: document.getElementById };

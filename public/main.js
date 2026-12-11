@@ -32,6 +32,7 @@ import {
   parseAgentData,
   parseDecisionData,
 } from '/agent-view.js';
+import { streamWhileShown } from '/tabs.js';
 
 const BOARD_PIXELS = GRID_SIZE * CELL_SIZE;
 const COLORS = { board: '#1b2430', grid: '#2a3646', mouse: '#e8a33d', poison: '#e04848', head: '#7ddc7a', body: '#3fa34d' };
@@ -135,19 +136,22 @@ function onAgentFrame(parse, apply) {
   };
 }
 
-const events = new EventSource('/api/events');
-events.addEventListener('snake', onFrame(parseSnakeData, applySnake));
-events.addEventListener('mouse', onFrame(parseMouseData, applyMouse));
-events.addEventListener('agent', onAgentFrame(parseAgentData, applyAgentEvent));
-events.addEventListener('decision', onAgentFrame(parseDecisionData, applyDecision));
-events.addEventListener('open', () => {
-  update(markConnected);
-  updateAgent(markStreamOpen);
-});
-events.addEventListener('error', () => {
-  update(markDisconnected);
-  updateAgent(markStreamError);
-});
+function openEvents() {
+  const events = new EventSource('/api/events');
+  events.addEventListener('snake', onFrame(parseSnakeData, applySnake));
+  events.addEventListener('mouse', onFrame(parseMouseData, applyMouse));
+  events.addEventListener('agent', onAgentFrame(parseAgentData, applyAgentEvent));
+  events.addEventListener('decision', onAgentFrame(parseDecisionData, applyDecision));
+  events.addEventListener('open', () => {
+    update(markConnected);
+    updateAgent(markStreamOpen);
+  });
+  events.addEventListener('error', () => {
+    update(markDisconnected);
+    updateAgent(markStreamError);
+  });
+  return events;
+}
 
 window.addEventListener('keydown', async (event) => {
   const direction = directionForKey(event.key);
@@ -190,3 +194,4 @@ viewModeButton.addEventListener('click', () => {
 render();
 renderAgent();
 renderBoardMode();
+streamWhileShown('snake', openEvents);

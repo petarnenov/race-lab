@@ -16,7 +16,7 @@ import {
   parseChessDecisionData,
   parseChessStateData,
 } from '/chess-agent-view.js';
-import { TAB_SHOWN_EVENT, tabFromHash } from '/tabs.js';
+import { TAB_SHOWN_EVENT, streamWhileShown, tabFromHash } from '/tabs.js';
 
 const BOARD_URL = '/chess/';
 
@@ -67,16 +67,19 @@ function onEvent(parse, apply) {
   };
 }
 
-const events = new EventSource('/api/chess/events');
-events.addEventListener('chess', onEvent(parseChessStateData, (state) => {
-  statusElement.textContent = describeGame(state);
-}));
-events.addEventListener('chess-agent', onEvent(parseChessAgentData, (frame) => update((current) => applyChessAgentEvent(current, frame))));
-events.addEventListener('chess-decision', onEvent(parseChessDecisionData, (frame) => update((current) => applyChessDecision(current, frame))));
-events.addEventListener('open', () => update(markStreamOpen));
-events.addEventListener('error', () => {
-  statusElement.textContent = 'Disconnected';
-});
+function openEvents() {
+  const events = new EventSource('/api/chess/events');
+  events.addEventListener('chess', onEvent(parseChessStateData, (state) => {
+    statusElement.textContent = describeGame(state);
+  }));
+  events.addEventListener('chess-agent', onEvent(parseChessAgentData, (frame) => update((current) => applyChessAgentEvent(current, frame))));
+  events.addEventListener('chess-decision', onEvent(parseChessDecisionData, (frame) => update((current) => applyChessDecision(current, frame))));
+  events.addEventListener('open', () => update(markStreamOpen));
+  events.addEventListener('error', () => {
+    statusElement.textContent = 'Disconnected';
+  });
+  return events;
+}
 
 for (const color of COLORS) {
   startButtons[color].addEventListener('click', async () => {
@@ -101,4 +104,5 @@ newGameButton.addEventListener('click', async () => {
 
 window.addEventListener(TAB_SHOWN_EVENT, (event) => loadBoardOnce(event.detail));
 loadBoardOnce(tabFromHash(window.location.hash));
+streamWhileShown('chess', openEvents);
 render();

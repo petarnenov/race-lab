@@ -16,7 +16,7 @@ import {
   readName,
   readStoredPlayer,
 } from '/slither-view.js';
-import { TAB_SHOWN_EVENT, tabFromHash } from '/tabs.js';
+import { TAB_SHOWN_EVENT, streamWhileShown, tabFromHash } from '/tabs.js';
 
 const boardFrame = document.getElementById('slither-board');
 const nameInput = document.getElementById('slither-name');
@@ -162,26 +162,29 @@ function onEvent(parse, apply) {
 
 const isMine = (frame) => player !== null && frame.playerId === player.playerId;
 
-const events = new EventSource('/api/slither/events');
-events.addEventListener('slither-ranking', onEvent(parseRankingData, (frame) => renderRanking(frame.entries)));
-events.addEventListener('slither-death', onEvent(parseDeathData, (frame) => {
-  if (!isMine(frame)) return;
-  lastScore = agentRunning ? null : frame.score;
-  if (agentRunning) decisionLines = appendLine(decisionLines, `-- died with ${frame.score} points`);
-  render();
-}));
-events.addEventListener('slither-agent', onEvent(parseAgentData, (frame) => {
-  if (!isMine(frame)) return;
-  agentRunning = frame.status === 'started';
-  render();
-}));
-events.addEventListener('slither-decision', onEvent(parseDecisionData, (frame) => {
-  if (!isMine(frame)) return;
-  decisionLines = appendLine(decisionLines, decisionLine(frame));
-  render();
-}));
-events.addEventListener('error', () => showNotice('Connection lost, reconnecting…'));
-events.addEventListener('open', () => showNotice(''));
+function openEvents() {
+  const events = new EventSource('/api/slither/events');
+  events.addEventListener('slither-ranking', onEvent(parseRankingData, (frame) => renderRanking(frame.entries)));
+  events.addEventListener('slither-death', onEvent(parseDeathData, (frame) => {
+    if (!isMine(frame)) return;
+    lastScore = agentRunning ? null : frame.score;
+    if (agentRunning) decisionLines = appendLine(decisionLines, `-- died with ${frame.score} points`);
+    render();
+  }));
+  events.addEventListener('slither-agent', onEvent(parseAgentData, (frame) => {
+    if (!isMine(frame)) return;
+    agentRunning = frame.status === 'started';
+    render();
+  }));
+  events.addEventListener('slither-decision', onEvent(parseDecisionData, (frame) => {
+    if (!isMine(frame)) return;
+    decisionLines = appendLine(decisionLines, decisionLine(frame));
+    render();
+  }));
+  events.addEventListener('error', () => showNotice('Connection lost, reconnecting…'));
+  events.addEventListener('open', () => showNotice(''));
+  return events;
+}
 
 window.addEventListener('message', (event) => {
   if (event.origin === window.location.origin && event.data?.type === 'slither-board-ready') tellBoard();
@@ -195,4 +198,5 @@ function loadBoardOnce(tab) {
 nameInput.value = player?.name ?? localStorage.getItem(NAME_KEY) ?? '';
 window.addEventListener(TAB_SHOWN_EVENT, (event) => loadBoardOnce(event.detail));
 loadBoardOnce(tabFromHash(window.location.hash));
+streamWhileShown('slither', openEvents);
 render();
