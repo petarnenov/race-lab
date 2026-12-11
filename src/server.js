@@ -24,6 +24,7 @@ const CONFIG_ERROR_MESSAGES = {
   'invalid-port': 'Invalid PORT: expected a whole number from 0 to 65535',
   'invalid-chess-engine-port': 'Invalid CHESS_ENGINE_PORT: expected a whole number from 1 to 65535',
   'invalid-slither-tick-ms': 'Invalid SLITHER_TICK_MS: expected a whole number of milliseconds from 250 to 60000',
+  'invalid-slither-bots': 'Invalid SLITHER_BOTS: expected a whole number from 0 to 15',
 };
 
 // TRACE_LOGS=1 logs every streamed frame and every Jev request and answer; without it they are not logged.
@@ -122,6 +123,7 @@ async function openSlither({ env, log, trace, config, openRankingStore }) {
   const rankingStore = openRankingStore(config.rankingFile);
   return createSlitherApp({
     tickMs: config.tickMs,
+    botCount: config.botCount,
     boardDirectory: config.boardDirectory,
     rankingStore,
     initialRanking: await loadRanking(rankingStore, log),

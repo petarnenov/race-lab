@@ -189,6 +189,7 @@ Events on `GET /api/chess/events`:
 The Slither tab is a basic slither.io arena for several players on the local network. The arena runs on the server; the board is a Unity WebGL player (`slither-unity/`, Unity 6000.6.11f1, Universal Render Pipeline) served under `/slither/`.
 
 - Enter a name and press **Play** to steer your own snake: the mouse steers, holding the mouse button or Space boosts (from 10 points, at 1 point per tick), the wheel zooms, F or the **Full screen** button shows the board full screen (Esc leaves). **Play with Jev** lets the Jev agent play your snake under your name; **Stop Jev** takes it back. **Leave** leaves the arena.
+- Bots keep the arena alive: `SLITHER_BOTS` snakes (6 by default, 0 to 15) played by the server, named Viper, Cobra, Mamba and so on. They follow Jev's rule without asking Jev: never into a wall or snake while a heading is free, into open space near the wall, else toward the most food; a dead bot is born again after 2 seconds. Bots show as `· bot` on the board and stay out of the ranking.
 - Every browser tab is its own player. Snakes grow by eating food and die when the head touches the wall or another snake; the dead body turns into food. Your own body is harmless.
 - The ranking keeps the best score and the count of games of every name, separately for games you played yourself and games Jev played for you. It is saved in `.race-lab/slither-ranking.json` (`SLITHER_RANKING_FILE` names another file); the board shows a live leaderboard of the arena.
 - The arena steps every `SLITHER_TICK_MS` milliseconds, 250 by default; a shorter tick is refused. The board draws the snakes moving smoothly between ticks.
@@ -212,7 +213,7 @@ The server listens on 127.0.0.1 only. `npm run start:lan` (or `HOST=0.0.0.0 npm 
 
 `angle` is in radians from the x axis toward the y axis. Refusals: 400 `invalid-body`, `invalid-name` or `invalid-steer`; 403 `bad-token`; 404 `unknown-player`; 409 `arena-full`, `already-playing`, `not-playing`, `agent-driving`, `agent-running` or `agent-not-running`; 413 `body-too-large`; 503 `missing-key`, `invalid-jev-base-url` or `invalid-slither-jev-timeout-ms`. A player that sends nothing for a minute, with no Jev agent playing for it, leaves the arena.
 
-Events on `GET /api/slither/events`: `world` after every tick (`{"tick","tickMs","radius","snakes":[{"id","name","driver","hue","score","width","heading","boost","points":[x,y,…]}],"food":[x,y,value,hue,…]}`), `slither-ranking` when a game ends, `slither-death` (`{"playerId","name","driver","score"}`), `slither-agent` and `slither-decision` for Jev's runs.
+Events on `GET /api/slither/events`: `world` after every tick (`{"tick","tickMs","radius","snakes":[{"id","name","driver" (`human`, `jev` or `bot`),"hue","score","width","heading","boost","points":[x,y,…]}],"food":[x,y,value,hue,…]}`), `slither-ranking` when a game ends, `slither-death` (`{"playerId","name","driver","score"}`), `slither-agent` and `slither-decision` for Jev's runs.
 
 ### Jev
 

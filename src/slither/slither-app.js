@@ -3,6 +3,7 @@ import { createBoardAssets } from '../board-assets.js';
 import { readJsonBody } from '../request-body.js';
 import { isWritable, sendJson } from '../http-response.js';
 import { createWorld } from './world.js';
+import { createBots } from './bots.js';
 import { createPlayers, readName } from './players.js';
 import { recordGame, topEntries } from './ranking.js';
 import { toWorldFrame } from './wire.js';
@@ -25,10 +26,12 @@ function agentFailureStatus(reason) {
 
 // The slither tab: the arena under /api/slither/ and its Unity WebGL board under /slither/. The arena
 // steps every tickMs; each step goes to every client as a "world" event, each finished game updates the
-// ranking that rankingStore keeps. Players join by name and play themselves or let Jev play for them.
+// ranking that rankingStore keeps. Players join by name and play themselves or let Jev play for them;
+// botCount snakes played by the server keep them company and stay out of the ranking.
 export function createSlitherApp({
   tickMs,
   boardDirectory,
+  botCount = 0,
   clock = { setInterval, clearInterval },
   random = Math.random,
   players = createPlayers(),
@@ -40,12 +43,14 @@ export function createSlitherApp({
   trace = () => {},
 }) {
   const world = createWorld({ random, tickMs });
+  const bots = createBots({ world, count: botCount, random });
   const stream = createFrameStream({ log: trace });
   const board = createBoardAssets({ directory: boardDirectory, prefix: BOARD_PREFIX, notBuiltError: 'slither-board-not-built', readFile, log });
   let ranking = initialRanking;
   const runner = typeof agent === 'function' ? agent({ gameFor, broadcastEvent: stream.broadcastEvent, log: trace }) : (agent ?? null);
 
   function driverOf(id) {
+    if (bots.has(id)) return 'bot';
     return players.get(id)?.driver ?? 'human';
   }
 
@@ -101,6 +106,7 @@ export function createSlitherApp({
   }
 
   function onTick() {
+    bots.play();
     recordDeaths(world.step());
     dropIdlePlayers();
     if (stream.size() > 0) stream.broadcastEvent('world', worldFrame());
