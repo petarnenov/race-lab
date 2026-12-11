@@ -13,6 +13,8 @@ const ASSET_TABLE = new Map([
   ['/chess-agent-view.js', { file: 'chess-agent-view.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/slither-page.js', { file: 'slither-page.js', contentType: 'text/javascript; charset=utf-8' }],
   ['/slither-view.js', { file: 'slither-view.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/maze-page.js', { file: 'maze-page.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/maze-view.js', { file: 'maze-view.js', contentType: 'text/javascript; charset=utf-8' }],
 ]);
 
 const INTERNAL_ERROR_TEXT = JSON.stringify({ error: 'internal' });

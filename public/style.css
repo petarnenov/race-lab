@@ -149,6 +149,46 @@ main:has(#slither-tab:not([hidden])) {
   color: #ff9d8a;
 }
 
+.maze-hud {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.maze-stage {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  height: 480px;
+}
+
+#maze-board {
+  flex: none;
+  border: 1px solid #2a3646;
+}
+
+#maze-decisions {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  list-style: none;
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: #33ff33;
+  background: #000000;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre;
+  color-scheme: dark;
+  scrollbar-color: #33ff33 #000000;
+}
+
+#maze-notice {
+  min-height: 1.5rem;
+  color: #ff9d8a;
+}
+
 #chess-tab .controls {
   width: auto;
 }

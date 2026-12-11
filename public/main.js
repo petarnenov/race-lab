@@ -32,7 +32,7 @@ import {
   parseAgentData,
   parseDecisionData,
 } from '/agent-view.js';
-import { boardStream, streamWhileShown } from '/tabs.js';
+import { boardStream, streamWhileShown, tabFromHash } from '/tabs.js';
 
 const BOARD_PIXELS = GRID_SIZE * CELL_SIZE;
 const COLORS = { board: '#1b2430', grid: '#2a3646', mouse: '#e8a33d', poison: '#e04848', head: '#7ddc7a', body: '#3fa34d' };
@@ -155,7 +155,7 @@ function openEvents() {
 
 window.addEventListener('keydown', async (event) => {
   const direction = directionForKey(event.key);
-  if (direction === null) {
+  if (direction === null || tabFromHash(window.location.hash) === 'maze') {
     return;
   }
   event.preventDefault();

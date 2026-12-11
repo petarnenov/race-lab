@@ -1,4 +1,4 @@
-export const TABS = Object.freeze(['snake', 'chess', 'slither']);
+export const TABS = Object.freeze(['snake', 'chess', 'slither', 'maze']);
 export const TAB_SHOWN_EVENT = 'race-lab:tab-shown';
 // A Unity board asks with BOARD_READY_MESSAGE whether to stream; the page answers with BOARD_STREAM_MESSAGE.
 export const BOARD_READY_MESSAGE = 'race-lab:board-ready';

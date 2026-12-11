@@ -1,9 +1,11 @@
 # race-lab
 
-A web page with two games in tabs, each streamed as events and playable through an HTTP API, by hand or by Jev:
+A web page with four games in tabs, each streamed as events and playable through an HTTP API, by hand or by Jev:
 
 - **Snake**: the server streams the positions of the snake and the mouse, and the game can be played with the keyboard or through an HTTP API. The tab shows it on a 3D board made with Unity, or on the 2D canvas. See [Snake 3D board](#snake-3d-board) below.
 - **Chess**: a game of chess under the standard FIDE Laws of Chess, made with Unity. See [Chess](#chess) below.
+- **Slither**: a slither.io arena for several players on the local network, on a Unity board. See [Slither](#slither) below.
+- **Maze**: a maze chase in the spirit of the classic arcade genre, with its own maze and chasers, on a Unity 3D board. See [Maze](#maze) below.
 
 ## Requirements
 
@@ -26,6 +28,8 @@ Run every command from the repository root.
 | Start the game server for the local network (`HOST=0.0.0.0`) | `npm run start:lan` |
 | Build the Unity slither board (needs Unity 6000.6.11f1 with the WebGL module) | `npm run slither:build` |
 | Run the Unity tests of the slither board | `npm run slither:test` |
+| Build the Unity maze board (needs Unity 6000.6.11f1 with the WebGL module) | `npm run maze:build` |
+| Run the Unity tests of the maze board | `npm run maze:test` |
 
 `npm start` runs `node src/server.js`. The server entry point is added together with the game server; until then the command exits with a "Cannot find module" error.
 
@@ -218,3 +222,43 @@ Events on `GET /api/slither/events`: `world` after every tick (`{"tick","tickMs"
 ### Jev
 
 Jev is told the rules of the arena (size, speed, turn rate, how snakes die, grow and win) and picks one of five headings around the snake's own (`hard-left`, `left`, `ahead`, `right`, `hard-right`); each option says whether a wall or another snake lies within 6 units along it, the clearance up to 15 units and the food ahead. A dead snake is born again after a short pause until the agent is stopped. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `SLITHER_JEV_TIMEOUT_MS` (default 1500).
+
+## Maze
+
+The Maze tab (`#maze`) is a maze chase: an orb eats its way through a maze while four drone-like chasers, Ember, Tide, Moss and Dusk, hunt it. The game runs on the server; the board is a Unity WebGL player (`maze-unity/`, Unity 6000.6.11f1, Universal Render Pipeline) served under `/maze/`. The maze, the chasers and the look are this project's own.
+
+- **Start** (or **Restart**) starts a new game. The arrow keys or WASD steer, on the page and on the board; a turn is remembered and taken at the first opening. The page shows the score, the Max Score, the lives, the level and the status.
+- **Play with Jev** lets the Jev agent play a new game until it is over; **Stop Jev** stops it. The keys still steer while Jev plays, and the decision log lists every answer.
+- `npm run maze:build` builds the player into `maze-unity/Builds/WebGL/` (`MAZE_BOARD_DIR` names another directory). Without a build `/maze/` answers 404 `{"error":"maze-board-not-built"}`.
+
+### Rules
+
+- The maze is 21 by 23 cells. The player starts with 3 lives and moves one cell per tick. Row 9, beside the chasers' house, is a tunnel: leaving it on one side enters it on the other.
+- A pellet scores 10, a power pellet 50. A power pellet frightens the chasers for 30 ticks (5 fewer per level, at least 10); they turn around and slow down to a cell every other tick. Touching a frightened chaser eats it for 200, 400, 800 and 1600 points in a row; an eaten chaser runs back to its house and comes out again.
+- Touching any other chaser costs a life: after a pause of 10 ticks the player and the chasers start again from their places. The game is over when no life is left.
+- Ember heads for the player, Tide for the cell four ahead of the player, Moss for the player while it is more than 8 cells away and for its corner otherwise, and Dusk wanders at random. In each round they leave the house one after another, first scatter to their corners and then chase, and skip a tick now and then, less often on later levels.
+- Eating every pellet clears the level: the pellets come back and the next level starts after a pause.
+- The best score is kept in `.race-lab/maze-best-score.json` (`MAZE_BEST_SCORE_FILE` names another file). The game steps every `MAZE_TICK_MS` milliseconds, 200 by default, from 100 to 60000.
+
+### API
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/maze/state` | | 200 the game, as the `maze` event plus `player.queuedDirection` |
+| `GET /api/maze/layout` | | 200 the `maze-layout` event |
+| `POST /api/maze/game` | | 200 the new running game |
+| `POST /api/maze/direction` | `{"direction":"up"}` (`up`, `down`, `left` or `right`) | 200 the game with the direction queued |
+| `POST /api/maze/agent` | | 202 `{"run":n,"status":"started"}` |
+| `POST /api/maze/agent/stop` | | 200 `{"run":n,"status":"stopped"}` |
+
+Refusals: 400 `invalid-body` or `invalid-direction`; 404 `not-found`; 409 `not-running`, `agent-running` or `agent-not-running`; 413 `body-too-large` (over 1024 bytes); 503 `missing-key`, `invalid-jev-base-url` or `invalid-maze-jev-timeout-ms`.
+
+Events on `GET /api/maze/events`:
+
+- `maze-layout` once on connect: `{"width","height","tickMs","walls":[…]}`, one string per row from the top, `#` wall, `=` the door of the chasers' house, space open.
+- `maze` on connect, after every tick of a running game and after a new game: `{"tick","status" (`ready`, `running` or `over`),"level","lives","score","bestScore","pauseTicks","frightenedTicks","player":{"x","y","direction"},"chasers":[{"id","x","y","direction","mode" (`home`, `scatter`, `chase`, `frightened` or `eaten`)}],"pellets":[…],"events":[…]}`. `pellets` has one string per row, `.` pellet, `o` power pellet; `events` names what happened on that tick: `pellet`, `power`, `chaser-eaten`, `life-lost`, `level-cleared`, `game-over`.
+- `maze-agent` when a Jev run starts (`{"run","status":"started"}`) and ends (`{"run","status":"ended","ok","score","level","decisions","applied","failures"}`, with `reason` when `ok` is false), and `maze-decision` for every answer (`{"run","seq","tick","direction","confidence","latencyMs","outcome"}`).
+
+### Jev
+
+The agent looks ahead along the player's way, taking plain corners and the tunnel by itself, to the next junction or dead end, and asks Jev, one question at a time and once per such cell, which way to leave it. Each way out is described by the corridor it enters up to the next junction: its length, its pellets and power pellets, the nearest chaser on it with its mode, and whether it leads through the tunnel. The answer is queued like a key press when the player reaches that cell; an answer that comes after the player has passed the cell or lost a life is counted `late` and not used. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `MAZE_JEV_TIMEOUT_MS` (default 1000, at most 60000).

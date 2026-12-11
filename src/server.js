@@ -11,6 +11,9 @@ import { createChessApp } from './chess/chess-app.js';
 import { readChessConfig } from './chess/chess-config.js';
 import { startChessEngine } from './chess/chess-engine-process.js';
 import { createJsonFileStore } from './json-file-store.js';
+import { createMazeAgentRunner } from './maze/maze-agent-runner.js';
+import { createMazeApp } from './maze/maze-app.js';
+import { readMazeConfig } from './maze/maze-config.js';
 import { readRanking } from './slither/ranking.js';
 import { createSlitherAgentRunner } from './slither/slither-agent-runner.js';
 import { createSlitherApp } from './slither/slither-app.js';
@@ -25,6 +28,7 @@ const CONFIG_ERROR_MESSAGES = {
   'invalid-chess-engine-port': 'Invalid CHESS_ENGINE_PORT: expected a whole number from 1 to 65535',
   'invalid-slither-tick-ms': 'Invalid SLITHER_TICK_MS: expected a whole number of milliseconds from 250 to 60000',
   'invalid-slither-bots': 'Invalid SLITHER_BOTS: expected a whole number from 0 to 15',
+  'invalid-maze-tick-ms': 'Invalid MAZE_TICK_MS: expected a whole number of milliseconds from 100 to 60000',
 };
 
 // TRACE_LOGS=1 logs every streamed frame and every Jev request and answer; without it they are not logged.
@@ -52,11 +56,13 @@ export async function main({
   openBestScoreStore = (path) => createBestScoreStore({ path, log }),
   startEngine = startChessEngine,
   openRankingStore = (path) => createJsonFileStore({ path, onSaveFailed: () => log('Could not save the slither ranking') }),
+  openMazeBestScoreStore = (path) => createBestScoreStore({ path, log, label: 'maze best score' }),
 }) {
   const configResult = readConfig(env);
   const chessConfigResult = readChessConfig(env);
   const slitherConfigResult = readSlitherConfig(env);
-  const failedConfig = [configResult, chessConfigResult, slitherConfigResult].find((result) => !result.ok);
+  const mazeConfigResult = readMazeConfig(env);
+  const failedConfig = [configResult, chessConfigResult, slitherConfigResult, mazeConfigResult].find((result) => !result.ok);
   if (failedConfig) {
     log(CONFIG_ERROR_MESSAGES[failedConfig.reason]);
     return { ok: false };
@@ -77,6 +83,7 @@ export async function main({
       agent: (collaborators) => createChessAgentRunner({ env, gameUrl, ...collaborators }),
     });
   const slither = await openSlither({ env, log, trace, config: slitherConfigResult.config, openRankingStore });
+  const maze = await openMaze({ env, log, trace, config: mazeConfigResult.config, openMazeBestScoreStore });
   const gameApp = createGameApp({
     tickMs,
     random,
@@ -89,6 +96,7 @@ export async function main({
     bestScoreStore,
     chess,
     slither,
+    maze,
     snakeBoard: createBoardAssets({
       directory: snakeBoardDirectory,
       prefix: '/snake3d/',
@@ -130,6 +138,19 @@ async function openSlither({ env, log, trace, config, openRankingStore }) {
     log,
     trace,
     agent: (collaborators) => createSlitherAgentRunner({ env, ...collaborators }),
+  });
+}
+
+async function openMaze({ env, log, trace, config, openMazeBestScoreStore }) {
+  const bestScoreStore = openMazeBestScoreStore(config.bestScoreFile);
+  return createMazeApp({
+    tickMs: config.tickMs,
+    boardDirectory: config.boardDirectory,
+    bestScoreStore,
+    initialBestScore: await bestScoreStore.load(),
+    log,
+    trace,
+    agent: (collaborators) => createMazeAgentRunner({ env, ...collaborators }),
   });
 }
 

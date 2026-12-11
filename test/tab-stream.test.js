@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BOARD_READY_MESSAGE, BOARD_STREAM_MESSAGE, TAB_SHOWN_EVENT, boardStream, streamWhileShown } from '../public/tabs.js';
+import { BOARD_READY_MESSAGE, BOARD_STREAM_MESSAGE, TABS, TAB_SHOWN_EVENT, boardStream, streamWhileShown, tabFromHash } from '../public/tabs.js';
 
 const ORIGIN = 'http://race-lab.test';
 
@@ -35,6 +35,21 @@ function recordingOpen() {
   };
   return { sources, open };
 }
+
+test('the maze tab follows the other tabs and #maze opens it', () => {
+  assert.deepEqual(TABS, ['snake', 'chess', 'slither', 'maze']);
+  assert.equal(tabFromHash('#maze'), 'maze');
+});
+
+test('streamWhileShown keeps the maze page and board streams open only while the maze tab is shown', () => {
+  const window = fakeWindow('#maze');
+  const page = recordingOpen();
+  const board = recordingOpen();
+  withWindow(window, () => streamWhileShown('maze', page.open, board.open));
+  assert.deepEqual([...page.sources, ...board.sources].map((source) => source.closed), [false, false]);
+  window.showTab('snake');
+  assert.deepEqual([...page.sources, ...board.sources].map((source) => source.closed), [true, true]);
+});
 
 test('streamWhileShown opens the stream at once when its tab is the one in the address', () => {
   const window = fakeWindow('#chess');

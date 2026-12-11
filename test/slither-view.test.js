@@ -20,7 +20,7 @@ import {
 import { TABS, tabFromHash } from '../public/tabs.js';
 
 test('the slither tab is one of the tabs', () => {
-  assert.deepEqual(TABS, ['snake', 'chess', 'slither']);
+  assert.deepEqual(TABS, ['snake', 'chess', 'slither', 'maze']);
   assert.equal(tabFromHash('#slither'), 'slither');
 });
 

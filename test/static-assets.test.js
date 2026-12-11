@@ -27,6 +27,8 @@ const ASSETS = [
   { path: '/chess-agent-view.js', file: 'chess-agent-view.js', contentType: 'text/javascript; charset=utf-8' },
   { path: '/slither-page.js', file: 'slither-page.js', contentType: 'text/javascript; charset=utf-8' },
   { path: '/slither-view.js', file: 'slither-view.js', contentType: 'text/javascript; charset=utf-8' },
+  { path: '/maze-page.js', file: 'maze-page.js', contentType: 'text/javascript; charset=utf-8' },
+  { path: '/maze-view.js', file: 'maze-view.js', contentType: 'text/javascript; charset=utf-8' },
 ];
 
 function manualClock() {
@@ -200,7 +202,7 @@ test('every asset the page references is served with its content type', TEST_OPT
     .map((match) => match[1])
     .filter((reference) => !reference.startsWith('data:'));
 
-  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/slither-page.js', '/style.css', '/tabs.js']);
+  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/maze-page.js', '/slither-page.js', '/style.css', '/tabs.js']);
   for (const asset of ASSETS) {
     const reply = await requestText(port, { path: asset.path });
     assert.equal(reply.status, 200, asset.path);
@@ -209,6 +211,17 @@ test('every asset the page references is served with its content type', TEST_OPT
     assert.equal(reply.headers['cache-control'], 'no-cache', asset.path);
     assert.equal(Number(reply.headers['content-length']), Buffer.byteLength(reply.body), asset.path);
     assert.equal(reply.body, await readFile(new URL(asset.file, PUBLIC_DIRECTORY), 'utf8'), asset.path);
+  }
+});
+
+test('GET /maze-view.js and /maze-page.js serve the page modules, not the maze board', TEST_OPTIONS, async (t) => {
+  const { port } = await startAppFixture(t);
+
+  for (const name of ['maze-view.js', 'maze-page.js']) {
+    const reply = await requestText(port, { path: `/${name}` });
+    assert.equal(reply.status, 200, name);
+    assert.equal(reply.headers['content-type'], 'text/javascript; charset=utf-8', name);
+    assert.equal(reply.body, await readFile(new URL(name, PUBLIC_DIRECTORY), 'utf8'), name);
   }
 });
 

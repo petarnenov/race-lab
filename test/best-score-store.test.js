@@ -217,3 +217,19 @@ test('settled resolves at once when no write was ever started', async () => {
 
   assert.equal(await store.settled(), undefined);
 });
+
+test('a label names the score in every log line, so stores of different games can be told apart', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const log = recordingLog();
+  const store = createBestScoreStore({ path: join(directory, 'missing.json'), log, label: 'maze best score' });
+  assert.equal(await store.load(), 0);
+  const failing = createBestScoreStore({
+    path: join(directory, 'maze.json'),
+    log,
+    label: 'maze best score',
+    fileSystem: { mkdir: async () => {}, rename: async () => {}, writeFile: async () => { throw failingError('EACCES'); } },
+  });
+  failing.save(10);
+  await failing.settled();
+  assert.deepEqual(log.lines, ['Maze best score file not found; starting from 0', 'Could not save the maze best score']);
+});

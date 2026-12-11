@@ -25,7 +25,7 @@ const NO_ENGINE_BIN = '/nonexistent/race-lab-chess-engine';
 const CLOSED_ENGINE_PORT = '1';
 
 function mainWithoutChess(options) {
-  return main({ startEngine: NO_ENGINE, ...options, env: { CHESS_ENGINE_PORT: CLOSED_ENGINE_PORT, ...options.env } });
+  return main({ startEngine: NO_ENGINE, openMazeBestScoreStore: openMemoryStore(), ...options, env: { CHESS_ENGINE_PORT: CLOSED_ENGINE_PORT, ...options.env } });
 }
 
 function manualClock() {
@@ -329,6 +329,34 @@ test('main on a BEST_SCORE_FILE saved by an earlier server starts from that best
     assert.deepEqual(JSON.parse(await readFile(bestScoreFile, 'utf8')), { bestScore: 4 });
   } finally {
     stream.destroy();
+    await result.app?.close();
+  }
+});
+
+// ================================================================ the maze tab
+
+test('main refuses to start with an invalid MAZE_TICK_MS and logs a fixed message', TEST_OPTIONS, async () => {
+  const log = recordingLog();
+
+  const result = await mainWithoutChess({ env: { PORT: '0', MAZE_TICK_MS: '50' }, log, random: () => 0, clock: manualClock(), openBestScoreStore: openMemoryStore() });
+
+  assert.deepEqual(result, { ok: false });
+  assert.deepEqual(log.lines, ['Invalid MAZE_TICK_MS: expected a whole number of milliseconds from 100 to 60000']);
+});
+
+test('main serves the maze game with MAZE_TICK_MS and the best score of its own store at MAZE_BEST_SCORE_FILE', TEST_OPTIONS, async () => {
+  const mazeStore = memoryBestScoreStore(90);
+  const env = { PORT: '0', MAZE_TICK_MS: '250', MAZE_BEST_SCORE_FILE: '/stores/maze.json' };
+
+  const result = await mainWithoutChess({ env, log: recordingLog(), random: () => 0, clock: manualClock(), openBestScoreStore: openMemoryStore(), openMazeBestScoreStore: openMemoryStore(mazeStore) });
+
+  try {
+    assert.deepEqual(mazeStore.openedPaths, ['/stores/maze.json']);
+    const state = await (await fetch(`http://${HOST}:${result.port}/api/maze/state`)).json();
+    assert.deepEqual([state.status, state.bestScore], ['ready', 90]);
+    const layout = await (await fetch(`http://${HOST}:${result.port}/api/maze/layout`)).json();
+    assert.equal(layout.tickMs, 250);
+  } finally {
     await result.app?.close();
   }
 });

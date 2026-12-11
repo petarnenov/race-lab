@@ -1,12 +1,17 @@
 import fs from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-const LOAD_MESSAGES = Object.freeze({
-  missing: 'Best score file not found; starting from 0',
-  unreadable: 'Best score file could not be read; starting from 0',
-  invalid: 'Best score file is invalid; starting from 0',
-});
-const SAVE_FAILED_MESSAGE = 'Could not save the best score';
+function capitalized(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function loadMessages(label) {
+  return Object.freeze({
+    missing: `${capitalized(label)} file not found; starting from 0`,
+    unreadable: `${capitalized(label)} file could not be read; starting from 0`,
+    invalid: `${capitalized(label)} file is invalid; starting from 0`,
+  });
+}
 
 function parseBestScore(text) {
   try {
@@ -17,8 +22,11 @@ function parseBestScore(text) {
   }
 }
 
-// Keeps the best score in one small JSON file; load and save never throw into the caller.
-export function createBestScoreStore({ path, log, fileSystem = fs }) {
+// Keeps the best score in one small JSON file; load and save never throw into the caller. label names
+// the score in the log lines, so the stores of different games can be told apart.
+export function createBestScoreStore({ path, log, label = 'best score', fileSystem = fs }) {
+  const messages = loadMessages(label);
+  const saveFailedMessage = `Could not save the ${label}`;
   let writing = null;
   let pendingScore = null;
 
@@ -33,12 +41,12 @@ export function createBestScoreStore({ path, log, fileSystem = fs }) {
   async function load() {
     const read = await readText();
     if (!read.ok) {
-      log(LOAD_MESSAGES[read.reason]);
+      log(messages[read.reason]);
       return 0;
     }
     const bestScore = parseBestScore(read.text);
     if (bestScore === null) {
-      log(LOAD_MESSAGES.invalid);
+      log(messages.invalid);
       return 0;
     }
     return bestScore;
@@ -58,7 +66,7 @@ export function createBestScoreStore({ path, log, fileSystem = fs }) {
       try {
         await writeFile(bestScore);
       } catch {
-        log(SAVE_FAILED_MESSAGE);
+        log(saveFailedMessage);
       }
     }
     writing = null;

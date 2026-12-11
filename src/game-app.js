@@ -35,6 +35,7 @@ export function createGameApp({
   bestScoreStore = null,
   chess,
   slither = null,
+  maze = null,
   snakeBoard = null,
 }) {
   const assets = createStaticAssets({ readFile: readAsset, log });
@@ -133,6 +134,8 @@ export function createGameApp({
       handleAgentStopRequest(response);
     } else if (request.method === 'GET' && snakeBoard?.handles(path)) {
       snakeBoard.serve(path, response);
+    } else if (maze?.handles(path)) {
+      maze.handle(request, response, path);
     } else if (slither?.handles(path)) {
       slither.handle(request, response, path);
     } else if (chessApp?.handles(path)) {
@@ -169,6 +172,7 @@ export function createGameApp({
     await runner?.settled();
     await chessApp?.close();
     await slither?.close();
+    await maze?.close();
     await bestScoreStore?.settled();
     await new Promise((resolve) => {
       server.close(() => resolve());

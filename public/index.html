@@ -13,6 +13,7 @@
       <button type="button" role="tab" data-tab="snake">Snake</button>
       <button type="button" role="tab" data-tab="chess">Chess</button>
       <button type="button" role="tab" data-tab="slither">Slither</button>
+      <button type="button" role="tab" data-tab="maze">Maze</button>
     </nav>
     <section id="snake-tab" role="tabpanel">
       <h1>Snake</h1>
@@ -80,10 +81,31 @@
         <button id="slither-fullscreen" type="button">Full screen</button>
       </div>
     </section>
+    <section id="maze-tab" role="tabpanel" hidden>
+      <h1>Maze</h1>
+      <div class="maze-hud">
+        <span id="maze-score">Score: 0</span>
+        <span id="maze-best">Max Score: 0</span>
+        <span id="maze-lives">Lives: 0</span>
+        <span id="maze-level">Level: 0</span>
+        <span id="maze-status">Connecting…</span>
+      </div>
+      <div class="maze-stage">
+        <iframe id="maze-board" title="Maze board (Unity)" width="640" height="480" scrolling="no"></iframe>
+        <div class="window"><ol id="maze-decisions"></ol></div>
+      </div>
+      <p id="maze-notice" role="status"></p>
+      <div class="controls">
+        <button id="maze-start" type="button">Start / Restart</button>
+        <button id="maze-jev" type="button">Play with Jev</button>
+        <button id="maze-stop-jev" type="button">Stop Jev</button>
+      </div>
+    </section>
   </main>
   <script type="module" src="/tabs.js"></script>
   <script type="module" src="/main.js"></script>
   <script type="module" src="/chess-page.js"></script>
   <script type="module" src="/slither-page.js"></script>
+  <script type="module" src="/maze-page.js"></script>
 </body>
 </html>

@@ -31,3 +31,13 @@ slither-unity/*.csproj
 slither-unity/*.sln
 slither-unity/*.slnx
 slither-unity/Data/
+maze-unity/Library/
+maze-unity/Temp/
+maze-unity/Obj/
+maze-unity/Logs/
+maze-unity/UserSettings/
+maze-unity/.vscode/
+maze-unity/*.csproj
+maze-unity/*.sln
+maze-unity/*.slnx
+maze-unity/Data/

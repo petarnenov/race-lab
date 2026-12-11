@@ -142,8 +142,8 @@ test('index.html references only the page modules and /style.css', async () => {
   const html = await publicText('index.html');
   const references = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((match) => match[1]).filter((value) => value !== 'data:,');
 
-  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/slither-page.js', '/style.css', '/tabs.js']);
-  assert.equal((html.match(/<script\b/g) ?? []).length, 4);
+  assert.deepEqual(references.sort(), ['/chess-page.js', '/main.js', '/maze-page.js', '/slither-page.js', '/style.css', '/tabs.js']);
+  assert.equal((html.match(/<script\b/g) ?? []).length, 5);
 });
 
 function ruleBody(css, selector) {
@@ -456,6 +456,21 @@ test('main.js: an arrow key still posts the direction and prevents the default',
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(calls[0].init.body), { direction: 'up' });
   assert.equal(main.notice.textContent, '');
+});
+
+test('main.js: an arrow key on the maze tab posts no snake direction', async () => {
+  const { fetch, calls } = recordingFetch(() => jsonAnswer(200, {}));
+  const main = await loadMain(fetch);
+  main.page.window.location.hash = '#maze';
+
+  try {
+    const { event, done } = main.keydown('ArrowUp');
+    await done;
+    assert.equal(event.prevented, false);
+    assert.deepEqual(calls, []);
+  } finally {
+    main.page.window.location.hash = '';
+  }
 });
 
 test('main.js: another key sends nothing and a rejected direction shows the generic notice', async () => {

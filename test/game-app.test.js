@@ -836,3 +836,30 @@ test('close waits for the best score store to settle', TEST_OPTIONS, async () =>
 
   assert.equal(bestScoreStore.settledCalls, 1);
 });
+
+test('requests the maze app handles go to it, and closing the game app closes it', TEST_OPTIONS, async () => {
+  const handled = [];
+  const maze = {
+    closed: false,
+    handles: (path) => path.startsWith('/api/maze/'),
+    handle: (request, response, path) => {
+      handled.push([request.method, path]);
+      response.writeHead(204).end();
+    },
+    close: async () => {
+      maze.closed = true;
+    },
+  };
+  const app = createGameApp({ tickMs: 150, random: () => 0, clock: manualClock(), maze });
+  await new Promise((resolve) => app.server.listen(0, HOST, resolve));
+  const { port } = app.server.address();
+
+  const reply = await requestText(port, { method: 'POST', path: '/api/maze/game?x=1' });
+  const other = await requestText(port, { path: '/api/nothing' });
+  await app.close();
+
+  assert.equal(reply.status, 204);
+  assert.deepEqual(handled, [['POST', '/api/maze/game']]);
+  assert.equal(other.status, 404);
+  assert.equal(maze.closed, true);
+});
