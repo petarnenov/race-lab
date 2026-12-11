@@ -38,6 +38,7 @@ namespace RaceLab.Slither.Board
 
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F)) Screen.fullScreen = !Screen.fullScreen;
             var latest = world.Latest;
             if (latest == null) return;
             var progress = world.Progress(Time.time);

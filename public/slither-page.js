@@ -28,6 +28,7 @@ const playButton = document.getElementById('slither-play');
 const jevButton = document.getElementById('slither-jev');
 const stopJevButton = document.getElementById('slither-stop-jev');
 const leaveButton = document.getElementById('slither-leave');
+const fullscreenButton = document.getElementById('slither-fullscreen');
 
 const controls = createSlitherControls({ fetch: window.fetch.bind(window) });
 // Every browser tab is its own player, so the player lives in sessionStorage; the name is remembered.
@@ -130,6 +131,17 @@ leaveButton.addEventListener('click', async () => {
   agentRunning = false;
   lastScore = null;
   report({ ok: true });
+});
+
+// The Unity canvas itself goes full screen, so the board renders at the size of the screen; Esc leaves.
+fullscreenButton.addEventListener('click', async () => {
+  const canvas = boardFrame.contentDocument?.querySelector('canvas') ?? boardFrame;
+  try {
+    await canvas.requestFullscreen();
+    boardFrame.focus();
+  } catch {
+    showNotice('Full screen is not available');
+  }
 });
 
 function renderRanking(entries) {

@@ -188,7 +188,7 @@ Events on `GET /api/chess/events`:
 
 The Slither tab is a basic slither.io arena for several players on the local network. The arena runs on the server; the board is a Unity WebGL player (`slither-unity/`, Unity 6000.6.11f1, Universal Render Pipeline) served under `/slither/`.
 
-- Enter a name and press **Play** to steer your own snake: the mouse steers, holding the mouse button or Space boosts (from 10 points, at 1 point per tick), the wheel zooms. **Play with Jev** lets the Jev agent play your snake under your name; **Stop Jev** takes it back. **Leave** leaves the arena.
+- Enter a name and press **Play** to steer your own snake: the mouse steers, holding the mouse button or Space boosts (from 10 points, at 1 point per tick), the wheel zooms, F or the **Full screen** button shows the board full screen (Esc leaves). **Play with Jev** lets the Jev agent play your snake under your name; **Stop Jev** takes it back. **Leave** leaves the arena.
 - Every browser tab is its own player. Snakes grow by eating food and die when the head touches the wall or another snake; the dead body turns into food. Your own body is harmless.
 - The ranking keeps the best score and the count of games of every name, separately for games you played yourself and games Jev played for you. It is saved in `.race-lab/slither-ranking.json` (`SLITHER_RANKING_FILE` names another file); the board shows a live leaderboard of the arena.
 - The arena steps every `SLITHER_TICK_MS` milliseconds, 250 by default; a shorter tick is refused. The board draws the snakes moving smoothly between ticks.
@@ -216,4 +216,4 @@ Events on `GET /api/slither/events`: `world` after every tick (`{"tick","tickMs"
 
 ### Jev
 
-Jev picks one of five headings around the snake's own (`hard-left`, `left`, `ahead`, `right`, `hard-right`); each option says whether a wall or another snake lies within 6 units along it, the clearance up to 15 units and the food ahead. A dead snake is born again after a short pause until the agent is stopped. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `SLITHER_JEV_TIMEOUT_MS` (default 1500).
+Jev is told the rules of the arena (size, speed, turn rate, how snakes die, grow and win) and picks one of five headings around the snake's own (`hard-left`, `left`, `ahead`, `right`, `hard-right`); each option says whether a wall or another snake lies within 6 units along it, the clearance up to 15 units and the food ahead. A dead snake is born again after a short pause until the agent is stopped. It uses `JEV_MAF_LAB`, `JEV_BASE_URL`, `JEV_MODEL` and `SLITHER_JEV_TIMEOUT_MS` (default 1500).
