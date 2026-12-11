@@ -2,7 +2,7 @@ import { CHESS_COLORS } from '../../agent/chess-player.js';
 import { formatFrame, createFrameStream } from '../event-stream.js';
 import { readJsonBody } from '../request-body.js';
 import { isWritable, sendJson, sendJsonText } from '../http-response.js';
-import { createBoardAssets } from './board-assets.js';
+import { createBoardAssets } from '../board-assets.js';
 import { createChessRelay } from './chess-relay.js';
 
 const API_PREFIX = '/api/chess/';
@@ -33,7 +33,13 @@ export function createChessApp({
 }) {
   const stream = createFrameStream({ log: trace });
   const relay = createChessRelay({ engineUrl, fetch, log, onState: (state) => stream.broadcastEvent('chess', state) });
-  const board = createBoardAssets({ directory: boardDirectory, readFile, log });
+  const board = createBoardAssets({
+    directory: boardDirectory,
+    prefix: '/chess/',
+    notBuiltError: 'chess-board-not-built',
+    readFile,
+    log,
+  });
   const runner = typeof agent === 'function' ? agent({ broadcastEvent: stream.broadcastEvent, log: trace }) : agent;
 
   function handles(path) {

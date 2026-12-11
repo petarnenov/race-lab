@@ -2,7 +2,7 @@
 
 A web page with two games in tabs, each streamed as events and playable through an HTTP API, by hand or by Jev:
 
-- **Snake**: the server streams the positions of the snake and the mouse, and the game can be played with the keyboard or through an HTTP API.
+- **Snake**: the server streams the positions of the snake and the mouse, and the game can be played with the keyboard or through an HTTP API. The tab shows it on a 3D board made with Unity, or on the 2D canvas. See [Snake 3D board](#snake-3d-board) below.
 - **Chess**: a game of chess under the standard FIDE Laws of Chess, made with Unity. See [Chess](#chess) below.
 
 ## Requirements
@@ -21,6 +21,8 @@ Run every command from the repository root.
 | Run the tests with a line-coverage summary (fails below 85 %) | `npm run coverage` |
 | Build the Unity chess engine and board (needs Unity 6000.6.11f1 with the macOS and WebGL modules) | `npm run chess:build` |
 | Run the Unity tests of the chess rules | `npm run chess:test` |
+| Build the Unity 3D snake board (needs Unity 6000.6.11f1 with the WebGL module) | `npm run snake3d:build` |
+| Run the Unity tests of the 3D snake board | `npm run snake3d:test` |
 
 `npm start` runs `node src/server.js`. The server entry point is added together with the game server; until then the command exits with a "Cannot find module" error.
 
@@ -109,6 +111,16 @@ A red poisonous mouse can appear while a game is running.
 - Chance and lifetime: there is at most one poisonous mouse. On each running tick with none present, one appears with a 5 % chance. It disappears after 30 ticks; nothing new appears on the tick it disappears. It does not age or appear while the game is ready or over.
 - `GET /api/state`, `POST /api/game` and `POST /api/direction` do not carry the poison; their answers are unchanged.
 - The agent player tells Jev about it: the state carries `poison` (the cell, or `null`) and `poisonFromHead` (its offset from the head), a move into it has the result `poison`, and the instructions say never to choose it.
+
+## Snake 3D board
+
+The Snake tab opens on a 3D board, a Unity WebGL player (`snake-unity/`, Unity 6000.6.11f1, Universal Render Pipeline) served under `/snake3d/`. The **Show 2D** button switches to the 2D canvas and **Show 3D** back.
+
+- The board is a view of the same server game: it reads the `snake` and `mouse` events of `GET /api/events` and sends `POST /api/direction` and `POST /api/game`. The rules, the poisonous mouse, the Max Score, the agent run and its decision log are those of the 2D game.
+- With the board focused, the arrow keys or WASD steer and Space or Enter starts or restarts the game, like the Start / Restart button. It shows the score, the Max Score, the status texts and the notices of the 2D page.
+- `npm run snake3d:build` builds the player into `snake-unity/Builds/WebGL/`. Without a build `/snake3d/` answers 404 `{"error":"snake-board-not-built"}` and the 2D canvas still works.
+- `SNAKE_BOARD_DIR` names another build directory (default `snake-unity/Builds/WebGL/`).
+- `UNITY_EDITOR` names the editor binary for `snake3d:build` and `snake3d:test`; the default is the Unity Hub path of 6000.6.11f1 on macOS or Linux.
 
 ## Chess
 

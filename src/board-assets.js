@@ -1,10 +1,8 @@
 import { readFile as readFileFromDisk } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { sendJson, isWritable } from '../http-response.js';
+import { sendJson, isWritable } from './http-response.js';
 
-export const BOARD_PREFIX = '/chess/';
-
-// The Unity WebGL player compiles WebAssembly and runs the inline start script of its page template.
+// A Unity WebGL player compiles WebAssembly and runs the inline start script of its page template.
 const BOARD_CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; " +
   "worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:";
@@ -20,16 +18,16 @@ const CONTENT_TYPES = new Map([
   ['.ico', 'image/x-icon'],
 ]);
 
-function relativeFile(path) {
-  const rest = path.slice(BOARD_PREFIX.length);
+function relativeFile(prefix, path) {
+  const rest = path.slice(prefix.length);
   return rest === '' ? 'index.html' : rest;
 }
 
 // Null when the path leaves the board directory or names a file type the board does not use.
-function resolveFile(directory, path) {
+function resolveFile(directory, prefix, path) {
   let relative;
   try {
-    relative = decodeURIComponent(relativeFile(path));
+    relative = decodeURIComponent(relativeFile(prefix, path));
   } catch {
     return null;
   }
@@ -39,13 +37,14 @@ function resolveFile(directory, path) {
   return file;
 }
 
-export function createBoardAssets({ directory, readFile = readFileFromDisk, log = () => {} }) {
+// Serves the files of a Unity WebGL player under prefix. A player that is not built answers notBuiltError.
+export function createBoardAssets({ directory, prefix, notBuiltError, readFile = readFileFromDisk, log = () => {} }) {
   function handles(path) {
-    return path.startsWith(BOARD_PREFIX);
+    return path.startsWith(prefix);
   }
 
   async function serve(path, response) {
-    const file = resolveFile(directory, path);
+    const file = resolveFile(directory, prefix, path);
     if (file === null) {
       sendJson(response, 404, { error: 'not-found' });
       return;
@@ -56,9 +55,9 @@ export function createBoardAssets({ directory, readFile = readFileFromDisk, log 
     } catch (error) {
       if (!isWritable(response)) return;
       if (error?.code === 'ENOENT') {
-        sendJson(response, 404, { error: relativeFile(path) === 'index.html' ? 'chess-board-not-built' : 'not-found' });
+        sendJson(response, 404, { error: relativeFile(prefix, path) === 'index.html' ? notBuiltError : 'not-found' });
       } else {
-        log(`Could not read chess board file ${path}: ${error?.code ?? 'unknown'}`);
+        log(`Could not read board file ${path}: ${error?.code ?? 'unknown'}`);
         sendJson(response, 500, { error: 'internal' });
       }
       return;

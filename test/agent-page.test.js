@@ -126,12 +126,16 @@ test('agent-view.js has no external URL and imports only same-origin specifiers'
 
 // ================================================================ page structure
 
-test('index.html has #agent and ol#decisions, the list inside a window wrapper beside the canvas in the stage row', async () => {
+test('index.html has #agent and ol#decisions, the list inside a window wrapper beside the canvas and the 3D board in the stage row', async () => {
   const html = await publicText('index.html');
 
   assert.match(html, /<button id="agent"[^>]*>/);
   assert.match(html, /<ol id="decisions"><\/ol>/);
-  assert.match(html, /<div class="stage">\s*<canvas id="board"[^>]*><\/canvas>\s*<div class="window"><ol id="decisions"><\/ol><\/div>\s*<\/div>/);
+  assert.match(
+    html,
+    /<div class="stage">\s*<canvas id="board"[^>]*><\/canvas>\s*<iframe id="board-3d"[^>]*><\/iframe>\s*<div class="window"><ol id="decisions"><\/ol><\/div>\s*<\/div>/,
+  );
+  assert.match(html, /<button id="view-mode"[^>]*>Show 2D<\/button>/);
 });
 
 test('index.html references only the page modules and /style.css', async () => {
@@ -781,4 +785,26 @@ test('seam: real SSE agent and decision frames drive the view newest first until
   assert.deepEqual(ticks, sent.toSorted((a, b) => b.seq - a.seq).map((entry) => entry.tick));
   assert.equal(isStartEnabled(view), true);
   assert.ok(!frames.some((frame) => frame.data.includes(dummyKey)));
+});
+
+test('main.js: the Snake tab opens on the 3D board, which loads once, and the button switches to the 2D canvas and back', async () => {
+  const main = await loadMain(recordingFetch(() => jsonAnswer(200, {})).fetch);
+  const canvas = main.page.element('board');
+  const board3d = main.page.element('board-3d');
+  const viewMode = main.page.element('view-mode');
+
+  assert.equal(board3d.src, '/snake3d/');
+  assert.equal(board3d.hidden, false);
+  assert.equal(canvas.hidden, true);
+  assert.equal(viewMode.textContent, 'Show 2D');
+
+  viewMode.listeners.get('click')();
+  assert.equal(board3d.hidden, true);
+  assert.equal(canvas.hidden, false);
+  assert.equal(viewMode.textContent, 'Show 3D');
+
+  viewMode.listeners.get('click')();
+  assert.equal(board3d.hidden, false);
+  assert.equal(canvas.hidden, true);
+  assert.equal(board3d.src, '/snake3d/');
 });

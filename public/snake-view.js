@@ -33,6 +33,13 @@ const DIRECTIONS = new Set(['up', 'down', 'left', 'right']);
 const HTTP_OK = 200;
 const HTTP_CONFLICT = 409;
 
+export const BOARD_3D_URL = '/snake3d/';
+
+// The Snake tab shows either the 3D Unity board or the 2D canvas; the button names the other one.
+export function describeBoardMode(showing3d) {
+  return { canvasHidden: showing3d, frameHidden: !showing3d, buttonText: showing3d ? 'Show 2D' : 'Show 3D' };
+}
+
 export function directionForKey(key) {
   return Object.hasOwn(DIRECTION_BY_KEY, key) ? DIRECTION_BY_KEY[key] : null;
 }
