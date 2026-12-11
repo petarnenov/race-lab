@@ -1,14 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TAB_SHOWN_EVENT, streamWhileShown } from '../public/tabs.js';
+import { BOARD_READY_MESSAGE, BOARD_STREAM_MESSAGE, TAB_SHOWN_EVENT, boardStream, streamWhileShown } from '../public/tabs.js';
+
+const ORIGIN = 'http://race-lab.test';
 
 function fakeWindow(hash) {
   const listeners = new Map();
   return {
-    location: { hash },
+    location: { hash, origin: ORIGIN },
     addEventListener: (name, listener) => listeners.set(name, listener),
     showTab: (name) => listeners.get(TAB_SHOWN_EVENT)({ detail: name }),
+    receive: (event) => listeners.get('message')(event),
   };
 }
 
@@ -59,4 +62,54 @@ test('streamWhileShown closes the stream when another tab is shown and opens a n
   window.showTab('snake');
   assert.equal(sources.length, 2);
   assert.equal(sources[1].closed, false);
+});
+
+test('streamWhileShown opens and closes every stream of its tab together', () => {
+  const window = fakeWindow('#chess');
+  const page = recordingOpen();
+  const board = recordingOpen();
+  withWindow(window, () => streamWhileShown('chess', page.open, board.open));
+  window.showTab('snake');
+  assert.deepEqual([...page.sources, ...board.sources].map((source) => source.closed), [true, true]);
+});
+
+function fakeBoardFrame() {
+  const told = [];
+  const contentWindow = { postMessage: (message, origin) => told.push({ message, origin }) };
+  return { told, frame: { contentWindow } };
+}
+
+test('boardStream tells the board to open its stream and to close it again', () => {
+  const window = fakeWindow('');
+  const { told, frame } = fakeBoardFrame();
+  withWindow(window, () => {
+    const open = boardStream(frame);
+    open().close();
+  });
+  assert.deepEqual(told, [
+    { message: { type: BOARD_STREAM_MESSAGE, open: true }, origin: ORIGIN },
+    { message: { type: BOARD_STREAM_MESSAGE, open: false }, origin: ORIGIN },
+  ]);
+});
+
+test('boardStream tells a board that has just loaded whether its stream is open', () => {
+  const window = fakeWindow('');
+  const { told, frame } = fakeBoardFrame();
+  withWindow(window, () => {
+    boardStream(frame)();
+    window.receive({ origin: ORIGIN, source: frame.contentWindow, data: { type: BOARD_READY_MESSAGE } });
+  });
+  assert.deepEqual(told.at(-1).message, { type: BOARD_STREAM_MESSAGE, open: true });
+  assert.equal(told.length, 2);
+});
+
+test('boardStream answers no message from another window or origin', () => {
+  const window = fakeWindow('');
+  const { told, frame } = fakeBoardFrame();
+  withWindow(window, () => {
+    boardStream(frame);
+    window.receive({ origin: ORIGIN, source: {}, data: { type: BOARD_READY_MESSAGE } });
+    window.receive({ origin: 'http://elsewhere.test', source: frame.contentWindow, data: { type: BOARD_READY_MESSAGE } });
+  });
+  assert.deepEqual(told, []);
 });

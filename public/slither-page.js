@@ -16,7 +16,7 @@ import {
   readName,
   readStoredPlayer,
 } from '/slither-view.js';
-import { TAB_SHOWN_EVENT, streamWhileShown, tabFromHash } from '/tabs.js';
+import { BOARD_READY_MESSAGE, TAB_SHOWN_EVENT, boardStream, streamWhileShown, tabFromHash } from '/tabs.js';
 
 const boardFrame = document.getElementById('slither-board');
 const nameInput = document.getElementById('slither-name');
@@ -187,7 +187,7 @@ function openEvents() {
 }
 
 window.addEventListener('message', (event) => {
-  if (event.origin === window.location.origin && event.data?.type === 'slither-board-ready') tellBoard();
+  if (event.origin === window.location.origin && event.data?.type === BOARD_READY_MESSAGE) tellBoard();
 });
 
 // The Unity player is loaded the first time the tab is shown, not with the page.
@@ -198,5 +198,5 @@ function loadBoardOnce(tab) {
 nameInput.value = player?.name ?? localStorage.getItem(NAME_KEY) ?? '';
 window.addEventListener(TAB_SHOWN_EVENT, (event) => loadBoardOnce(event.detail));
 loadBoardOnce(tabFromHash(window.location.hash));
-streamWhileShown('slither', openEvents);
+streamWhileShown('slither', openEvents, boardStream(boardFrame));
 render();

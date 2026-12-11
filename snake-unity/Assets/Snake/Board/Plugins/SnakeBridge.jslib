@@ -1,19 +1,42 @@
 mergeInto(LibraryManager.library, {
+  // Inside the page the board streams only while the page says its tab is shown: it asks with a
+  // race-lab:board-ready message and is told with race-lab:board-stream ones. On its own it streams at once.
   SnakeBridge_Connect: function (receiverPointer) {
     var receiver = UTF8ToString(receiverPointer);
-    var source = new EventSource('/api/events');
-    source.addEventListener('snake', function (event) {
-      SendMessage(receiver, 'OnSnake', event.data);
+    var source = null;
+    function open() {
+      if (source !== null) return;
+      source = new EventSource('/api/events');
+      source.addEventListener('snake', function (event) {
+        SendMessage(receiver, 'OnSnake', event.data);
+      });
+      source.addEventListener('mouse', function (event) {
+        SendMessage(receiver, 'OnMouse', event.data);
+      });
+      source.addEventListener('open', function () {
+        SendMessage(receiver, 'OnConnection', 'open');
+      });
+      source.addEventListener('error', function () {
+        SendMessage(receiver, 'OnConnection', 'error');
+      });
+    }
+    function close() {
+      if (source === null) return;
+      source.close();
+      source = null;
+    }
+    if (window.parent === window) {
+      open();
+      return;
+    }
+    window.addEventListener('message', function (event) {
+      if (event.origin !== window.location.origin || event.source !== window.parent || !event.data) return;
+      if (event.data.type === 'race-lab:board-stream') {
+        if (event.data.open) open();
+        else close();
+      }
     });
-    source.addEventListener('mouse', function (event) {
-      SendMessage(receiver, 'OnMouse', event.data);
-    });
-    source.addEventListener('open', function () {
-      SendMessage(receiver, 'OnConnection', 'open');
-    });
-    source.addEventListener('error', function () {
-      SendMessage(receiver, 'OnConnection', 'error');
-    });
+    window.parent.postMessage({ type: 'race-lab:board-ready' }, window.location.origin);
   },
 
   SnakeBridge_Post: function (receiverPointer, pathPointer, bodyPointer) {

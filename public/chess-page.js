@@ -16,7 +16,7 @@ import {
   parseChessDecisionData,
   parseChessStateData,
 } from '/chess-agent-view.js';
-import { TAB_SHOWN_EVENT, streamWhileShown, tabFromHash } from '/tabs.js';
+import { TAB_SHOWN_EVENT, boardStream, streamWhileShown, tabFromHash } from '/tabs.js';
 
 const BOARD_URL = '/chess/';
 
@@ -104,5 +104,5 @@ newGameButton.addEventListener('click', async () => {
 
 window.addEventListener(TAB_SHOWN_EVENT, (event) => loadBoardOnce(event.detail));
 loadBoardOnce(tabFromHash(window.location.hash));
-streamWhileShown('chess', openEvents);
+streamWhileShown('chess', openEvents, boardStream(boardFrame));
 render();
