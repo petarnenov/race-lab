@@ -11,3 +11,13 @@ chess-unity/.vscode/
 chess-unity/*.csproj
 chess-unity/*.sln
 chess-unity/*.slnx
+snake-unity/Library/
+snake-unity/Temp/
+snake-unity/Obj/
+snake-unity/Logs/
+snake-unity/UserSettings/
+snake-unity/.vscode/
+snake-unity/*.csproj
+snake-unity/*.sln
+snake-unity/*.slnx
+snake-unity/Data/

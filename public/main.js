@@ -1,10 +1,12 @@
 import {
+  BOARD_3D_URL,
   CELL_SIZE,
   GRID_SIZE,
   applyMouse,
   applySnake,
   cellsToDraw,
   createControls,
+  describeBoardMode,
   describeView,
   directionForKey,
   initialView,
@@ -44,11 +46,14 @@ const startButton = document.getElementById('start');
 const agentButton = document.getElementById('agent');
 const stopAgentButton = document.getElementById('stop-agent');
 const decisionsElement = document.getElementById('decisions');
+const board3dFrame = document.getElementById('board-3d');
+const viewModeButton = document.getElementById('view-mode');
 
 const controls = createControls({ fetch: window.fetch.bind(window) });
 const agentControls = createAgentControls({ fetch: window.fetch.bind(window) });
 let view = initialView();
 let agentView = initialAgentView();
+let showing3d = true;
 
 function drawBoard() {
   context.fillStyle = COLORS.board;
@@ -81,6 +86,15 @@ function render() {
 function update(change) {
   view = change(view);
   render();
+}
+
+// The Unity player is loaded the first time the 3D board is shown, not with the page.
+function renderBoardMode() {
+  const mode = describeBoardMode(showing3d);
+  canvas.hidden = mode.canvasHidden;
+  board3dFrame.hidden = mode.frameHidden;
+  viewModeButton.textContent = mode.buttonText;
+  if (showing3d && !board3dFrame.src) board3dFrame.src = BOARD_3D_URL;
 }
 
 function renderAgent() {
@@ -168,5 +182,11 @@ stopAgentButton.addEventListener('click', async () => {
   updateAgent((current) => markStopAnswered(current, result));
 });
 
+viewModeButton.addEventListener('click', () => {
+  showing3d = !showing3d;
+  renderBoardMode();
+});
+
 render();
 renderAgent();
+renderBoardMode();

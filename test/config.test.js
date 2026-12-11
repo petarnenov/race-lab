@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { readConfig } from '../src/config.js';
@@ -45,6 +45,15 @@ test('BEST_SCORE_FILE defaults to .race-lab/best-score.json under the repository
 
   assert.equal(readConfig({}).config.bestScoreFile, expected);
   assert.equal(readConfig({ BEST_SCORE_FILE: '' }).config.bestScoreFile, expected);
+});
+
+test('SNAKE_BOARD_DIR defaults to the 3D board build under snake-unity and can be overridden', () => {
+  const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
+  const expected = join(repositoryRoot, 'snake-unity', 'Builds', 'WebGL') + sep;
+
+  assert.equal(readConfig({}).config.snakeBoardDirectory, expected);
+  assert.equal(readConfig({ SNAKE_BOARD_DIR: '' }).config.snakeBoardDirectory, expected);
+  assert.equal(readConfig({ SNAKE_BOARD_DIR: '/srv/board/' }).config.snakeBoardDirectory, '/srv/board/');
 });
 
 test('BEST_SCORE_FILE overrides the best score file location', () => {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   NOTICE_TEXT,
+  describeBoardMode,
   applyMouse,
   applySnake,
   cellsToDraw,
@@ -335,4 +336,9 @@ test('control failures resolve a fixed notice and never the error or body text',
       }
     }
   }
+});
+
+test('describeBoardMode shows the 3D board or the 2D canvas and names the other one on the button', () => {
+  assert.deepEqual(describeBoardMode(true), { canvasHidden: true, frameHidden: false, buttonText: 'Show 2D' });
+  assert.deepEqual(describeBoardMode(false), { canvasHidden: false, frameHidden: true, buttonText: 'Show 3D' });
 });

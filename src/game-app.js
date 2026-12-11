@@ -34,6 +34,7 @@ export function createGameApp({
   initialBestScore = 0,
   bestScoreStore = null,
   chess,
+  snakeBoard = null,
 }) {
   const assets = createStaticAssets({ readFile: readAsset, log });
   let state = createGame({ random });
@@ -129,6 +130,8 @@ export function createGameApp({
       handleAgentRequest(response);
     } else if (request.method === 'POST' && path === '/api/agent/stop' && runner) {
       handleAgentStopRequest(response);
+    } else if (request.method === 'GET' && snakeBoard?.handles(path)) {
+      snakeBoard.serve(path, response);
     } else if (chessApp?.handles(path)) {
       chessApp.handle(request, response, path);
     } else if (request.method === 'GET' && assets.handles(path)) {

@@ -80,7 +80,7 @@ main:has(#chess-tab:not([hidden])) {
 .hud,
 #notice,
 .controls {
-  width: 400px;
+  width: 640px;
 }
 
 .stage {
@@ -131,6 +131,15 @@ canvas {
   width: 400px;
   height: 400px;
   border: 1px solid #2a3646;
+}
+
+#board-3d {
+  flex: none;
+  border: 1px solid #2a3646;
+}
+
+.stage [hidden] {
+  display: none;
 }
 
 #notice {

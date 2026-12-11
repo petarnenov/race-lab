@@ -21,7 +21,8 @@
         <span id="status">Connecting…</span>
       </div>
       <div class="stage">
-        <canvas id="board" width="400" height="400"></canvas>
+        <canvas id="board" width="400" height="400" hidden></canvas>
+        <iframe id="board-3d" title="3D snake board (Unity)" width="640" height="480" scrolling="no"></iframe>
         <div class="window"><ol id="decisions"></ol></div>
       </div>
       <p id="notice" role="status"></p>
@@ -29,6 +30,7 @@
         <button id="start" type="button">Start / Restart</button>
         <button id="agent" type="button">Start agent</button>
         <button id="stop-agent" type="button">Stop agent</button>
+        <button id="view-mode" type="button">Show 2D</button>
       </div>
     </section>
     <section id="chess-tab" role="tabpanel" hidden>

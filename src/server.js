@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { readConfig } from './config.js';
 import { createAgentRunner } from './agent-runner.js';
 import { createBestScoreStore } from './best-score-store.js';
+import { createBoardAssets } from './board-assets.js';
 import { createGameApp } from './game-app.js';
 import { createChessAgentRunner } from './chess/chess-agent-runner.js';
 import { createChessApp } from './chess/chess-app.js';
@@ -49,7 +50,7 @@ export async function main({
     log(CONFIG_ERROR_MESSAGES[failedConfig.reason]);
     return { ok: false };
   }
-  const { tickMs, port, bestScoreFile } = configResult.config;
+  const { tickMs, port, bestScoreFile, snakeBoardDirectory } = configResult.config;
   const bestScoreStore = openBestScoreStore(bestScoreFile);
   const initialBestScore = await bestScoreStore.load();
   const agent = (collaborators) => createAgentRunner({ env, ...collaborators });
@@ -75,6 +76,12 @@ export async function main({
     initialBestScore,
     bestScoreStore,
     chess,
+    snakeBoard: createBoardAssets({
+      directory: snakeBoardDirectory,
+      prefix: '/snake3d/',
+      notBuiltError: 'snake-board-not-built',
+      log,
+    }),
   });
   const app = withEngine(gameApp, engine);
   const outcome = await listen(app, port);
