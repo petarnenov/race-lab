@@ -53,6 +53,15 @@ function foodAhead({ self, food }, angle) {
   return { food: total, nearestFood: nearest === null ? null : round(nearest) };
 }
 
+// The other snakes cut down to the parts a ray from the head can reach, so each ray checks few parts.
+function partsNear({ self, snakes }) {
+  const head = self.body[0];
+  return snakes.map((other) => {
+    const reach = LOOK_DISTANCE + self.width + other.width;
+    return { ...other, body: other.body.filter((part) => Math.hypot(part.x - head.x, part.y - head.y) <= reach) };
+  });
+}
+
 function describeOption(view, angle) {
   const ray = castRay(view, angle);
   const danger = ray.obstacle !== null && ray.distance <= DANGER_DISTANCE;
@@ -65,7 +74,8 @@ function describeOption(view, angle) {
 
 // view is { self, snakes, food, radius }: the agent's snake, the other snakes and the food as the arena
 // shows them. Answers the state for Jev and the absolute angle each option steers to.
-export function buildSlitherDecision(view) {
+export function buildSlitherDecision(fullView) {
+  const view = { ...fullView, snakes: partsNear(fullView) };
   const { self, radius } = view;
   const head = self.body[0];
   const options = {};
@@ -77,7 +87,7 @@ export function buildSlitherDecision(view) {
   const state = {
     score: self.score,
     distanceToWall: round(radius - Math.hypot(head.x, head.y)),
-    nearbySnakes: view.snakes.filter((other) => Math.hypot(other.body[0].x - head.x, other.body[0].y - head.y) <= LOOK_DISTANCE * 2).length,
+    nearbySnakes: fullView.snakes.filter((other) => Math.hypot(other.body[0].x - head.x, other.body[0].y - head.y) <= LOOK_DISTANCE * 2).length,
     options,
   };
   return { state, angles };

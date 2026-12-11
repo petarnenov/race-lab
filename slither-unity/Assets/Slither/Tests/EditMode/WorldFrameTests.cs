@@ -19,6 +19,8 @@ namespace RaceLab.Slither.Tests
             var snake = frame.Find("a");
             Assert.AreEqual("Ana", snake.Name);
             Assert.IsTrue(snake.DrivenByJev);
+            Assert.IsFalse(snake.IsBot);
+            Assert.AreEqual("Ana · Jev", snake.Label);
             Assert.IsTrue(snake.Boost);
             Assert.AreEqual(12, snake.Score);
             Assert.AreEqual(new Vector2(1f, 2f), snake.Head);
@@ -27,6 +29,15 @@ namespace RaceLab.Slither.Tests
             Assert.AreEqual(new Vector2(-6f, 7.5f), frame.Food[1].Position);
             Assert.AreEqual(2, frame.Food[1].Value);
             Assert.AreEqual(11, frame.Food[1].Hue);
+        }
+
+        [Test]
+        public void LabelsBotsAndPeople()
+        {
+            Assert.AreEqual("Viper · bot", new SnakeState { Name = "Viper", IsBot = true }.Label);
+            Assert.AreEqual("Ana", new SnakeState { Name = "Ana" }.Label);
+            Assert.IsTrue(WorldFrame.TryParse(Frame.Replace("\"jev\"", "\"bot\""), out var frame));
+            Assert.IsTrue(frame.Find("a").IsBot);
         }
 
         [Test]

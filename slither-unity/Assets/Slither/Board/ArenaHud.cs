@@ -80,8 +80,8 @@ namespace RaceLab.Slither.Board
                 if (!heads.TryGetValue(snake.Id, out var head)) continue;
                 var screen = camera.WorldToScreenPoint(head + Vector3.up * (snake.Width * 3f + 0.6f));
                 if (screen.z <= 0f) continue;
-                var label = snake.DrivenByJev ? $"{snake.Name} · Jev" : snake.Name;
-                Label(new Rect(screen.x - 150f, Screen.height - screen.y - unit, 300f, unit * 1.3f), label, TextAnchor.MiddleCenter, Color.white);
+                var color = snake.IsBot ? new Color(0.75f, 0.8f, 0.9f) : Color.white;
+                Label(new Rect(screen.x - 150f, Screen.height - screen.y - unit, 300f, unit * 1.3f), snake.Label, TextAnchor.MiddleCenter, color);
             }
         }
 
@@ -95,8 +95,7 @@ namespace RaceLab.Slither.Board
                 var snake = rows[index];
                 var y = unit * (1.8f + index * 1.15f);
                 var color = own != null && snake.Id == own.Id ? Color.white : new Color(0.78f, 0.82f, 0.9f);
-                var name = snake.DrivenByJev ? $"{snake.Name} (Jev)" : snake.Name;
-                Label(new Rect(x, y, unit * 8f, unit * 1.2f), $"{index + 1}. {name}", TextAnchor.UpperLeft, color);
+                Label(new Rect(x, y, unit * 8f, unit * 1.2f), $"{index + 1}. {snake.Label}", TextAnchor.UpperLeft, color);
                 Label(new Rect(x, y, unit * 10.5f, unit * 1.2f), snake.Score.ToString(), TextAnchor.UpperRight, color);
             }
         }

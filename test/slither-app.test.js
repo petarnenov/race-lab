@@ -240,6 +240,18 @@ test('people who send nothing for a minute leave the arena', TEST_OPTIONS, async
   assert.deepEqual(await post('/spawn', player), { status: 404, body: { error: 'unknown-player' } });
 });
 
+test('bots play in the arena as drivers of their own and stay out of the ranking', TEST_OPTIONS, async (t) => {
+  const { app, base, saved } = await startApp(t, { botCount: 4 });
+  for (let tick = 0; tick < 400; tick += 1) app.step();
+  const stream = await readFrames(base, 2);
+  t.after(stream.close);
+  const [, world] = await stream.next();
+  assert.ok(world.data.snakes.length > 0);
+  assert.ok(world.data.snakes.every((snake) => snake.driver === 'bot'));
+  assert.deepEqual(saved, []);
+  assert.deepEqual(await (await fetch(`${base}/api/slither/ranking`)).json(), { entries: [] });
+});
+
 test('closing the app stops the tick', TEST_OPTIONS, async (t) => {
   const { app, clock } = await startApp(t);
   await app.close();

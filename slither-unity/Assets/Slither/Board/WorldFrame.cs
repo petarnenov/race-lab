@@ -7,9 +7,13 @@ namespace RaceLab.Slither.Board
     // One snake of a "world" event. Points run from the head to the tail in arena units.
     public sealed class SnakeState
     {
+        // The name with who plays the snake: Jev for a player's snake Jev plays, bot for the server's own.
+        public string Label => IsBot ? $"{Name} · bot" : DrivenByJev ? $"{Name} · Jev" : Name;
+
         public string Id;
         public string Name;
         public bool DrivenByJev;
+        public bool IsBot;
         public int Hue;
         public int Score;
         public float Width;
@@ -115,6 +119,7 @@ namespace RaceLab.Slither.Board
                 Id = snake.id,
                 Name = snake.name,
                 DrivenByJev = snake.driver == "jev",
+                IsBot = snake.driver == "bot",
                 Hue = snake.hue,
                 Score = snake.score,
                 Width = snake.width,
